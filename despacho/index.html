@@ -67,6 +67,39 @@ td .x{all:unset;cursor:pointer;padding:6px 10px;color:var(--bad);font-weight:700
 #camMsg{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));padding:12px;font-weight:700;text-align:center;display:none;color:#fff}
 #camMsg.ok{display:block;background:#1e7a46}#camMsg.warn{display:block;background:#8a5a00}#camMsg.bad{display:block;background:#b3261e}
 [hidden]{display:none!important}
+input[type=number],input[type=date],select{font:16px var(--body);padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+h2{font-size:18px;margin:22px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font:600 14px var(--body);display:inline-flex;gap:8px;align-items:center}
+.chip small{font:500 12px var(--mono);color:var(--mut)}
+.chip[aria-pressed="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chip .x{color:var(--bad);font-weight:700;padding:0 2px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (max-width:560px){.g3{grid-template-columns:repeat(2,1fr)}}
+.g2 label.f,.g3 label.f{flex:none}
+details.card>summary{cursor:pointer;font:700 16px var(--body);list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:'▸ ';color:var(--acc)}
+details.card[open]>summary::before{content:'▾ '}
+.pend{margin-top:10px;max-height:420px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line)}
+.pend div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.pend div b{font-family:var(--mono)}
+.pend div span.q{font:700 14px var(--mono);color:var(--warn);white-space:nowrap}
+.pend button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:10px;border-bottom:1px solid var(--line);font-size:14px}
+.tag{display:inline-block;font:600 11px var(--mono);padding:3px 6px;border:1px solid currentColor;margin-left:6px;vertical-align:middle}
+.tag.open{color:var(--ok)}.tag.closed{color:var(--mut)}.tag.lock{color:var(--bad)}
+.plbox .row{margin-top:10px}
+.plpals label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.plpals input{width:22px;height:22px}
+.seg{display:flex;border:1px solid var(--line)}
+.seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px;font:600 14px var(--body)}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#fff}
+#extra{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:none;align-items:flex-end;justify-content:center}
+#extra.on{display:flex}
+#extra .sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+td input.nq{width:70px;padding:6px;font:14px var(--mono)}
+.small{font-size:13px}
 </style>
 </head>
 <body>
@@ -74,369 +107,111 @@ td .x{all:unset;cursor:pointer;padding:6px 10px;color:var(--bad);font-weight:700
 <main>
   <p class="eyebrow">Lindsayca Manufacturing USA · <span data-t="Despacho"></span></p>
   <h1 id="title" data-t="Despacho de piezas"></h1>
-  <p class="mut" id="sub" data-t="Carga la lista de troquelados del proyecto y escanea los QR de las piezas con la cámara o con la pistola."></p>
-
+  <p class="mut" data-t="Carga las listas de troquelados de los proyectos y escanea los QR de las piezas con la cámara o con la pistola."></p>
   <section class="card" id="instCard" hidden>
     <div class="row"><button class="btn pri big" id="instBtn" type="button" data-t="Instalar app en este teléfono"></button></div>
     <p class="mut" id="instIos" style="margin:10px 0 0" hidden data-t="En iPhone/iPad: toca Compartir (cuadro con flecha) → «Agregar a inicio»."></p>
   </section>
   <section class="card" id="loadCard">
     <div class="row">
-      <label class="btn pri big" for="file"><span data-t="Cargar lista de troquelados (Excel)"></span></label>
-      <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+      <label class="btn pri big" for="file"><span data-t="Cargar listas de troquelados (Excel)"></span></label>
+      <input type="file" id="file" accept=".xlsx,.xlsm" multiple hidden>
     </div>
-    <p class="mut" id="listInfo" style="margin:10px 0 0"></p>
+    <p class="mut small" style="margin:10px 0 0" data-t="Puedes elegir varios Excel a la vez (uno por proyecto). Quedan guardados en este teléfono."></p>
+    <div class="chips" id="projs"></div>
   </section>
-
   <section id="work" hidden>
-    <div class="card">
+    <div class="card" id="palCard">
       <div class="row">
-        <label class="f"><span data-t="Número de paleta"></span><input type="text" id="truck" autocomplete="off"></label>
+        <label class="f"><span data-t="Paleta actual"></span><select id="palSel"></select></label>
+        <button class="btn" id="palNew" type="button" data-t="Nueva paleta"></button>
+      </div>
+      <div class="g3" style="margin-top:10px">
+        <label class="f"><span data-t="Número de paleta"></span><input type="text" id="pNo" autocomplete="off"></label>
+        <label class="f"><span data-t="Tipo de bulto"></span><select id="pType"></select></label>
+        <label class="f"><span data-t="Peso bruto (lb)"></span><input type="number" id="pGross" inputmode="decimal" min="0"></label>
+        <label class="f"><span data-t="Largo (in)"></span><input type="number" id="pL" inputmode="decimal" min="0"></label>
+        <label class="f"><span data-t="Ancho (in)"></span><input type="number" id="pW" inputmode="decimal" min="0"></label>
+        <label class="f"><span data-t="Alto (in)"></span><input type="number" id="pH" inputmode="decimal" min="0"></label>
+      </div>
+      <p class="mut small" id="palInfo" style="margin:8px 0 0"></p>
+      <div class="row" style="margin-top:12px">
         <label class="f"><span data-t="Pistola o código (Enter)"></span><input type="text" id="gun" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn pri big" id="camBtn" type="button" data-t="Escanear con cámara"></button>
-        <button class="btn big" id="xlsBtn" type="button" data-t="Descargar Excel"></button>
+        <button class="btn big" id="extraBtn" type="button" data-t="Agregar pieza extra"></button>
       </div>
     </div>
     <div id="msg" role="status" aria-live="polite"></div>
-    <div class="card" id="dlCard" hidden><p style="margin:0 0 10px;font-weight:600" id="dlName"></p><div class="row"><button class="btn pri big" id="shareBtn" type="button" data-t="Compartir o guardar Excel"></button><a class="btn big" id="openBtn" data-t="Abrir Excel"></a></div><p class="mut" style="margin:10px 0 0" data-t="Si no aparece en Descargas, usa «Compartir o guardar Excel» para mandarlo por correo, Teams o WhatsApp, o guardarlo en Archivos o Drive."></p></div>
     <div class="card">
+      <p class="eyebrow" id="curProj"></p>
       <div class="stats">
         <div class="stat"><b id="sN">0</b><span data-t="Piezas escaneadas"></span></div>
+        <div class="stat"><b id="sF">0</b><span data-t="Faltan por escanear"></span></div>
         <div class="stat"><b id="sL">0 / 0</b><span data-t="Líneas completas"></span></div>
         <div class="stat"><b id="sW">0</b><span data-t="Peso (lb)"></span></div>
-        <div class="stat"><b id="sS">0</b><span data-t="Superficie (ft²)"></span></div>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="undo" type="button" data-t="Deshacer último"></button>
-        <button class="btn" id="clear" type="button" data-t="Nuevo despacho"></button>
+        <button class="btn" id="xlsBtn" type="button" data-t="Excel de despacho del proyecto"></button>
       </div>
     </div>
-    <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    <div class="card" id="dlCard" hidden><p style="margin:0 0 10px;font-weight:600" id="dlName"></p><div class="row"><button class="btn pri big" id="shareBtn" type="button" data-t="Compartir o guardar Excel"></button><a class="btn big" id="openBtn" data-t="Abrir Excel"></a></div><p class="mut small" style="margin:10px 0 0" data-t="Si no aparece en Descargas, usa «Compartir o guardar Excel» para mandarlo por correo, Teams o WhatsApp, o guardarlo en Archivos o Drive."></p></div>
+    <details class="card" id="pendBox" open>
+      <summary id="pendSum"></summary>
+      <input type="text" id="pendQ" style="margin-top:10px" autocomplete="off">
+      <div class="pend" id="pend"></div>
+    </details>
+    <details class="card" id="scanBox">
+      <summary id="scanSum"></summary>
+      <div class="tw" style="margin-top:10px"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    </details>
+    <h2 data-t="Paletas"></h2>
     <div id="pals"></div>
-    <p class="mut" style="margin-top:8px" data-t="Los escaneos se guardan en este teléfono hasta que empieces un nuevo despacho."></p>
+    <h2 data-t="Packing List"></h2>
+    <div class="card"><div class="row"><button class="btn pri big" id="plNew" type="button" data-t="Nuevo Packing List"></button></div>
+      <p class="mut small" style="margin:10px 0 0" data-t="El PL queda abierto: puedes seguir agregando paletas y piezas y volver a generarlo (Rev 1, Rev 2…). Al cerrarlo ya no se le agrega nada."></p></div>
+    <div id="pls"></div>
+    <details class="card" id="plClosedBox"><summary id="plClosedSum"></summary><div id="plsC"></div></details>
+    <p class="mut small" style="margin-top:8px" data-t="Todo se guarda en este teléfono."></p>
   </section>
 </main>
-
 <div id="cam" aria-modal="true" role="dialog">
   <video id="vid" playsinline muted></video>
   <div class="frame"></div>
   <div id="camMsg"></div>
   <div class="bar"><button class="btn big" id="camClose" type="button" style="background:#fff;color:#111" data-t="Cerrar cámara"></button></div>
 </div>
-
+<div id="extra" aria-modal="true" role="dialog">
+  <div class="sheet">
+    <p class="eyebrow" id="exPal"></p>
+    <h2 style="margin-top:0" data-t="Agregar pieza extra"></h2>
+    <div class="seg"><button type="button" data-ex="list" data-t="De la lista"></button><button type="button" data-ex="man" data-t="Manual"></button></div>
+    <div id="exList" style="margin-top:12px">
+      <input type="text" id="exQ" autocomplete="off">
+      <div class="pend" id="exRes"></div>
+    </div>
+    <div id="exMan" style="margin-top:12px" hidden>
+      <div class="g2">
+        <label class="f"><span data-t="Material (troquel o código)"></span><input type="text" id="mMat" autocomplete="off"></label>
+        <label class="f"><span data-t="Proyecto"></span><input type="text" id="mProj" autocomplete="off" list="projList"></label>
+      </div>
+      <label class="f" style="margin-top:8px"><span data-t="Descripción"></span><input type="text" id="mDesc" autocomplete="off"></label>
+      <div class="g3" style="margin-top:8px">
+        <label class="f"><span data-t="Cantidad"></span><input type="number" id="mQty" inputmode="decimal" min="0" value="1"></label>
+        <label class="f"><span data-t="Unidad"></span><input type="text" id="mUnit" value="EA" autocomplete="off"></label>
+        <label class="f"><span data-t="Peso c/u (lb)"></span><input type="number" id="mWt" inputmode="decimal" min="0"></label>
+      </div>
+      <datalist id="projList"></datalist>
+      <div class="row" style="margin-top:12px"><button class="btn pri big" id="mAdd" type="button" data-t="Agregar a la paleta"></button></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn big" id="exClose" type="button" data-t="Cerrar"></button></div>
+  </div>
+</div>
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jsQR.js"></script>
 <script src="lib/qrcode.js"></script>
-<script>
-(function(){
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-
-/* ---------- idioma ---------- */
-const EN={'Despacho':'Shipping','Despacho de piezas':'Piece shipping',
- 'Carga la lista de troquelados del proyecto y escanea los QR de las piezas con la cámara o con la pistola.':'Load the project stamp list and scan the piece QR codes with the camera or the scanner gun.',
- 'Cargar lista de troquelados (Excel)':'Load stamp list (Excel)','Cambiar lista de troquelados':'Change stamp list',
- 'Número de paleta':'Pallet number','NO. PALETA':'PALLET NO.','Paleta':'Pallet','Pistola o código (Enter)':'Scanner gun or code (Enter)',
- 'Escanear con cámara':'Scan with camera','Descargar Excel':'Download Excel','Piezas escaneadas':'Pieces scanned','Líneas completas':'Lines complete',
- 'Peso (lb)':'Weight (lb)','Superficie (ft²)':'Surface (ft²)','Deshacer último':'Undo last','Nuevo despacho':'New shipment','Tocar otra vez para borrar todo':'Tap again to clear all',
- 'Los escaneos se guardan en este teléfono hasta que empieces un nuevo despacho.':'Scans are saved on this phone until you start a new shipment.',
- 'Cerrar cámara':'Close camera','OK':'OK','Ya se despacharon todas':'All already shipped','No está en la lista':'Not in the list','Otro proyecto':'Other project','Esta pieza ya se escaneó':'This piece was already scanned',
- 'FECHA':'DATE','HORA':'TIME','CAMIÓN / REMISIÓN':'TRUCK / DELIVERY NOTE','ESTADO':'STATUS','QR':'QR','#':'#','DESPACHADO':'SHIPPED','PENDIENTE':'PENDING','HOJA':'SHEET',
- 'líneas':'lines','piezas':'pieces','No se encontró una lista de troquelados en ese Excel (hoja con columnas STAMP y MARK).':'No stamp list found in that Excel (sheet with STAMP and MARK columns).',
- 'No se pudo abrir la cámara.':'Could not open the camera.','Escaneado':'Scanned','Total despachado':'Total shipped','Proyecto':'Project','Fecha':'Date',
- 'Lista':'List','Escanea este QR para ver la lista completa de la paleta.':'Scan this QR to see the full pallet list.','Ver lista de la paleta':'See pallet list','Compartir QR':'Share QR','Total paleta':'Pallet total','QR DE LA PALETA':'PALLET QR','Escanea para ver la lista':'Scan to see the list','Instalar app en este teléfono':'Install app on this phone','En iPhone/iPad: toca Compartir (cuadro con flecha) → «Agregar a inicio».':'On iPhone/iPad: tap Share (square with arrow) → “Add to Home Screen”.','DIBUJO':'DRAWING','Compartir o guardar Excel':'Share or save Excel','Abrir Excel':'Open Excel','Excel listo':'Excel ready','Si no aparece en Descargas, usa «Compartir o guardar Excel» para mandarlo por correo, Teams o WhatsApp, o guardarlo en Archivos o Drive.':'If it does not show up in Downloads, use “Share or save Excel” to send it by email, Teams or WhatsApp, or save it to Files or Drive.','Resumen':'Summary','Cuenta':'Count','línea':'line','de':'of'};
-let lang=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q)return q==='en'?'en':'es';return localStorage.getItem('lang')==='en'?'en':'es'}catch(e){return 'es'}})();
-const t=s=>lang==='en'&&EN[s]!=null?EN[s]:s;
-function paintLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
-  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===lang)));document.title=t('Despacho');render();}
-document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>{lang=b.dataset.l;try{localStorage.setItem('lang',lang)}catch(e){}paintLang();});
-
-/* ---------- estado ---------- */
-const tok=s=>String(s??'').trim().replace(/[^A-Za-z0-9._~-]+/g,'_');
-const up=s=>tok(s).toUpperCase();
-const IMG=new Map();   // dibujos de la lista (se guardan en IndexedDB)
-let L=LS.get('desp:list');           // {project,name,file,headers:[...],lines:[{sheet,v:{H:val},mk,st}]}
-let S=LS.get('desp:scans')||[];       // [{ts,truck,code,li,status}]
-let truck=LS.get('desp:truck')||'';
-const save=()=>{LS.set('desp:scans',S);};
-
-/* ---------- leer Excel de troquelados ---------- */
-const HDR=[['stamp',/^(STAMP|TROQUEL|SPOOL)/],['sno',/^(S\.?\s*NO|NO\.?$|#)/],['mark',/^(MARK|MARCA|PIEZA|PIECE)/],['qty',/^(QTY|CANT)/],['desc',/^(DESCRIP)/],
-  ['tipo2',/^(SIMPLE|WELDED|COMPU)/],['tipo',/^(TIPO|TYPE)$/],['coat',/^(COATING|GRADE|RECUBR)/],['len',/^(LENGTH|LARGO|LONG)/],['wt',/^(WEIGHT|PESO)/],['sa',/^(SURFACE|SUPERF)/],['dwg',/^(DRAWING|DIBUJO|PLANO|QR)/]];
-const kind=h=>{const u=String(h||'').trim().toUpperCase();for(const [k,re] of HDR) if(re.test(u)) return k;return null;};
-function colIdx(ref){const m=/^([A-Z]+)/.exec(ref);let n=0;for(const c of m[1]) n=n*26+c.charCodeAt(0)-64;return n-1;}
-const tags=(doc,n)=>Array.from(doc.getElementsByTagNameNS('*',n));
-const IMGF=new Map();
-async function readXlsx(buf){ IMGF.clear();
-  const z=await JSZip.loadAsync(buf), P=new DOMParser(), xml=async p=>{const f=z.file(p);return f?P.parseFromString(await f.async('string'),'application/xml'):null;};
-  const sst=[]; const ss=await xml('xl/sharedStrings.xml'); if(ss) tags(ss,'si').forEach(si=>sst.push(tags(si,'t').map(x=>x.textContent).join('')));
-  const wb=await xml('xl/workbook.xml'), rel=await xml('xl/_rels/workbook.xml.rels'), R={};
-  tags(rel,'Relationship').forEach(r=>R[r.getAttribute('Id')]=r.getAttribute('Target'));
-  const out=[];
-  for(const s of tags(wb,'sheet')){
-    const rid=s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||s.getAttribute('r:id');
-    let tg=R[rid]||''; tg=tg.replace(/^\/?xl\//,'').replace(/^\//,''); const d=await xml('xl/'+tg); if(!d) continue;
-    const rows=[]; let rseq=0; tags(d,'row').forEach(r=>{const ri=r.getAttribute('r')?+r.getAttribute('r')-1:rseq; rseq=ri+1; const row=rows[ri]=[];
-      let seq=0; tags(r,'c').forEach(c=>{const ty=c.getAttribute('t'), v=tags(c,'v')[0], rr=c.getAttribute('r'), ci=rr?colIdx(rr):seq; seq=ci+1; let val='';
-        if(ty==='s') val=v?sst[+v.textContent]??'':''; else if(ty==='inlineStr') val=tags(c,'t').map(x=>x.textContent).join(''); else if(ty==='b') val=v&&v.textContent==='1';
-        else if(ty==='str'||ty==='e') val=v?v.textContent:''; else val=v?(isNaN(+v.textContent)?v.textContent:+v.textContent):'';
-        row[ci]=val;});});
-    const pics=[]; try{ const sp='xl/'+tg, sr=await xml(sp.replace(/([^/]+)$/,'_rels/$1.rels'));
-      if(sr) for(const rr of tags(sr,'Relationship')){ if(!/drawing$/.test(rr.getAttribute('Type'))) continue;
-        const dp=new URL(rr.getAttribute('Target'),'http://x/'+sp).pathname.slice(1), dd=await xml(dp), dr=await xml(dp.replace(/([^/]+)$/,'_rels/$1.rels')); if(!dd||!dr) continue; const M={};
-        tags(dr,'Relationship').forEach(x=>M[x.getAttribute('Id')]=new URL(x.getAttribute('Target'),'http://x/'+dp).pathname.slice(1));
-        for(const an of [...tags(dd,'oneCellAnchor'),...tags(dd,'twoCellAnchor')]){ const fr=tags(an,'from')[0], bl=tags(an,'blip')[0], ex=tags(an,'ext')[0]; if(!fr||!bl) continue;
-          const emb=bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed')||bl.getAttribute('r:embed'), mp=M[emb]; if(!mp||!z.file(mp)) continue;
-          pics.push({row:+tags(fr,'row')[0].textContent,col:+tags(fr,'col')[0].textContent,path:mp,cx:ex?+ex.getAttribute('cx'):0,cy:ex?+ex.getAttribute('cy'):0}); } } }catch(e){ console.warn('dibujos',e); }
-    for(const pc of pics){ if(!IMGF.has(pc.path)) IMGF.set(pc.path,await z.file(pc.path).async('base64')); }
-    out.push({name:s.getAttribute('name'),rows,pics});}
-  return out;}
-function parseList(sheets,file){ IMG.clear();
-  let project='',name='',headers=null; const lines=[];
-  sheets.forEach(sh=>{
-    sh.rows.slice(0,6).forEach(r=>(r||[]).forEach(v=>{const m=/\b(US\.?\d{3}(?:\.\d+)?)\b/i.exec(String(v||''));if(m&&!project) project=m[1].toUpperCase().replace(/^US(\d)/,'US.$1');
-      const n=/^(.*?)\s+[—-]\s+(LISTA DE TROQUELADOS|STAMP LIST)/i.exec(String(v||''));if(n&&!name) name=n[1].trim();}));
-    let hi=-1,map=null;
-    for(let i=0;i<Math.min(sh.rows.length,15);i++){const r=sh.rows[i]||[];const ks=r.map(kind);if(ks.includes('mark')&&ks.includes('stamp')){hi=i;map=r;break;}}
-    if(hi<0) return;
-    const H=map.map((h,ci)=>({h:String(h??'').trim(),k:kind(h),ci})).filter(x=>x.h&&x.k!=='dwg');
-    if(!headers) headers=H.map(x=>x.h);
-    for(let i=hi+1;i<sh.rows.length;i++){const r=sh.rows[i]||[];const g=k=>{const x=H.find(y=>y.k===k);return x?r[x.ci]:'';};
-      const mk=g('mark'); if(mk===''||mk==null){ if(String(r[0]??'').toUpperCase().startsWith('TOTAL')) break; continue; }
-      if(r.some(c=>/^\s*TOTAL\b/i.test(String(c??'')))) continue;
-      const v={}; H.forEach(x=>{ const target=headers.find(h=>kind(h)===x.k&&x.k)||x.h; v[target]=r[x.ci]??''; if(!headers.includes(target)) headers.push(target); });
-      const dc=map.findIndex(h=>kind(h)==='dwg'&&/^(DRAWING|DIBUJO|PLANO)/i.test(String(h||'').trim())), pc=(sh.pics||[]).find(x=>x.row===i&&(dc<0?true:x.col===dc));
-      let img=null; if(pc){ img='i'+IMG.size; const b64=IMGF.get(pc.path); IMG.set(img,{ext:/\.jpe?g$/i.test(pc.path)?'jpeg':'png',b64,cx:pc.cx||800100,cy:pc.cy||457200}); }
-      const q=+g('qty'); lines.push({sheet:sh.name,v,mk:up(mk),st:up(g('stamp')),qty:isFinite(q)&&q>0?q:1,wt:+g('wt')||0,sa:+g('sa')||0,img});}
-  });
-  if(!lines.length) return null;
-  return {project,name,file,headers,lines};}
-
-const IDB={db:null,open(){ return this.db||(this.db=new Promise((ok,ko)=>{ try{ const r=indexedDB.open('despacho',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } })); },
-  async put(k,v){ try{ const d=await this.open(); await new Promise((ok,ko)=>{ const tx=d.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=ok; tx.onerror=()=>ko(tx.error); }); }catch(e){ console.warn('idb',e); } },
-  async get(k){ try{ const d=await this.open(); return await new Promise((ok,ko)=>{ const r=d.transaction('kv').objectStore('kv').get(k); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }); }catch(e){ return null; } }};
-$('file').onchange=async e=>{const f=e.target.files[0]; if(!f) return; e.target.value='';
-  try{ const sh=await readXlsx(await f.arrayBuffer()); const l=parseList(sh,f.name); if(!l){ show('bad',t('No se encontró una lista de troquelados en ese Excel (hoja con columnas STAMP y MARK).')); return; }
-    if(L&&S.length&&L.project!==l.project){ S=[]; save(); }
-    L=l; LS.set('desp:list',L); IDB.put('imgs',[...IMG.entries()]);
-    const old=S; S=[]; old.forEach(x=>{ if(x.status==='dup'){ S.push(x); return; } const q=parse(x.code); let li=-1, st;
-      if(q.proj&&L.project&&q.proj!==L.project) st='bad-proj'; else { li=find(q); st=li<0?'bad':(shipped(li)>=L.lines[li].qty?'warn':'ok'); }
-      S.push({...x,li,status:st}); }); save(); render(); $('gun').focus();
-  }catch(err){ console.error(err); show('bad',String(err.message||err)); }};
-
-/* ---------- escanear ---------- */
-function parse(code){ code=String(code||'').trim(); const h=code.indexOf('#'); const body=h>=0?code.slice(h+1):code;
-  let proj=''; const m=/\/(US\.\d{3}(?:\.\d+)?)\//i.exec(code); if(m) proj=m[1].toUpperCase();
-  const p=decodeURIComponent(body.replace(/\+/g,' ')).split('~'); const pc=/^\d+-\d+$/.test(p[3]||'')?p[3]:''; return {proj,mk:up(p[0]||''),st:up(p[1]||''),unit:p[2]||'',pc}; }
-// la misma pieza (QR «1 de 2») no se cuenta dos veces
-const pieceKey=p=>p.pc?[p.proj,p.mk,p.st,p.unit,p.pc].join('|'):'';
-const shipped=li=>S.filter(s=>s.li===li).length;
-function find(p){ if(!L) return -1; const idx=[]; L.lines.forEach((l,i)=>{ if(l.mk===p.mk&&(!p.st||l.st===p.st)) idx.push(i); });
-  if(!idx.length&&p.st) L.lines.forEach((l,i)=>{ if(l.st===p.st&&!idx.includes(i)) idx.push(i); });
-  if(!idx.length) L.lines.forEach((l,i)=>{ if(l.mk===p.mk) idx.push(i); });
-  if(!idx.length) return -1; return idx.find(i=>shipped(i)<L.lines[i].qty)??idx[0]; }
-let lastCode='',lastAt=0;
-function scan(code,fromCam){
-  code=String(code||'').trim(); if(!code||!L) return null; const now=Date.now();
-  if(fromCam&&code===lastCode&&now-lastAt<2500) return null; lastCode=code; lastAt=now;
-  const p=parse(code); let li=-1, status; const pk=pieceKey(p);
-  if(pk&&S.some(s=>s.status!=='dup'&&pieceKey(parse(s.code))===pk)){ const txt=t('Esta pieza ya se escaneó')+' — '+(p.st||p.mk)+' · '+p.pc.replace('-',' '+t('de')+' '); S.push({ts:now,truck,code,li:-1,status:'dup'}); save(); render(); show('warn',txt,code); feedback('warn'); return {cls:'warn',txt}; }
-  if(p.proj&&L.project&&p.proj!==L.project) status='bad-proj'; else { li=find(p); status=li<0?'bad':(shipped(li)>=L.lines[li].qty?'warn':'ok'); }
-  S.push({ts:now,truck,code,li,status}); save(); render();
-  const l=li>=0?L.lines[li]:null, desc=l?[l.st,l.mk.replace(/^.*?[-_]?(?=[^-_]*$)/,''),l.v[L.headers.find(h=>kind(h)==='desc')]||''].filter(Boolean).join(' · '):p.mk;
-  const txt=status==='ok'?t('OK')+' — '+desc+` (${shipped(li)} ${t('de')} ${l.qty})`:status==='warn'?t('Ya se despacharon todas')+' — '+desc+` (${shipped(li)} ${t('de')} ${l.qty})`:status==='bad-proj'?t('Otro proyecto')+' — '+p.proj:t('No está en la lista')+' — '+(p.st||p.mk);
-  const cls=status==='ok'?'ok':status==='warn'?'warn':'bad';
-  show(cls,txt,code); feedback(cls); return {cls,txt}; }
-function show(cls,txt,code){ const m=$('msg'); m.className=cls; m.innerHTML=esc(txt)+(code?'<small>'+esc(code)+'</small>':''); }
-let AC=null;
-function feedback(cls){ try{ navigator.vibrate&&navigator.vibrate(cls==='ok'?80:[120,80,120]); }catch(e){}
-  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const o=AC.createOscillator(), g=AC.createGain(); o.frequency.value=cls==='ok'?1200:cls==='warn'?600:300; g.gain.value=.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+(cls==='ok'?.12:.35)); }catch(e){} }
-$('gun').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); scan(e.target.value,false); e.target.value=''; } });
-$('truck').oninput=e=>{ truck=e.target.value; LS.set('desp:truck',truck); };
-$('undo').onclick=()=>{ if(S.length){ S.pop(); save(); render(); $('msg').className=''; } };
-let clr=0; $('clear').onclick=()=>{ if(!S.length) return; if(Date.now()-clr>3000){ clr=Date.now(); $('clear').textContent=t('Tocar otra vez para borrar todo'); setTimeout(()=>{$('clear').textContent=t('Nuevo despacho');},3000); return; }
-  S=[]; save(); clr=0; $('clear').textContent=t('Nuevo despacho'); $('msg').className=''; render(); };
-$('tb').onclick=e=>{ const b=e.target.closest('[data-del]'); if(!b) return; const i=+b.dataset.del; S.splice(i,1); save(); render(); };
-
-/* ---------- cámara ---------- */
-let stream=null, raf=0, det=null; const cv=document.createElement('canvas'), cx=cv.getContext('2d',{willReadFrequently:true});
-async function camOpen(){ try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}); }
-  catch(e){ show('bad',t('No se pudo abrir la cámara.')+' '+(e.message||'')); return; }
-  const v=$('vid'); v.srcObject=stream; await v.play().catch(()=>{}); $('cam').classList.add('on'); $('camMsg').className='';
-  try{ if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')) det=new BarcodeDetector({formats:['qr_code']}); }catch(e){ det=null; }
-  let busy=false, last=0;
-  const loop=async ts=>{ raf=requestAnimationFrame(loop); if(busy||ts-last<120||v.readyState<2) return; last=ts; busy=true;
-    try{ let txt=null;
-      if(det){ const r=await det.detect(v); if(r&&r[0]) txt=r[0].rawValue; }
-      else{ const w=v.videoWidth,h=v.videoHeight,s=Math.min(1,720/Math.max(w,h)); cv.width=w*s|0; cv.height=h*s|0; cx.drawImage(v,0,0,cv.width,cv.height);
-        const d=cx.getImageData(0,0,cv.width,cv.height); const r=jsQR(d.data,cv.width,cv.height,{inversionAttempts:'dontInvert'}); if(r) txt=r.data; }
-      if(txt){ const r=scan(txt,true); if(r){ const m=$('camMsg'); m.className=r.cls; m.textContent=r.txt; clearTimeout(m._t); m._t=setTimeout(()=>m.className='',1800); } }
-    }catch(e){} busy=false; };
-  raf=requestAnimationFrame(loop); }
-function camClose(){ cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(x=>x.stop()); stream=null; $('cam').classList.remove('on'); }
-$('camBtn').onclick=camOpen; $('camClose').onclick=camClose;
-
-/* ---------- paletas: totales y QR con la lista ---------- */
-const PAL_URL='https://lndusa-visor.github.io/paleta/';
-const good=s=>s.li>=0&&(s.status==='ok'||s.status==='warn');
-function pallets(){ const m=new Map(); S.forEach((s,i)=>{ const k=s.truck||''; if(!m.has(k)) m.set(k,[]); m.get(k).push(i); });
-  return [...m.entries()].map(([k,idx])=>{ let n=0,w=0,a=0; idx.forEach(i=>{ const s=S[i]; if(good(s)){ const l=L.lines[s.li]; n++; w+=l.wt; a+=l.sa; } }); return {k,idx,n,w,a}; }); }
-const b64u=u8=>{ let b=''; for(let i=0;i<u8.length;i+=0x8000) b+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
-async function palLink(P){
-  const H=L.headers, g=(l,k)=>{ const h=H.find(x=>kind(x)===k); return h?l.v[h]:''; }, cnt=new Map();
-  P.idx.forEach(i=>{ const s=S[i]; if(good(s)) cnt.set(s.li,(cnt.get(s.li)||0)+1); });
-  const marks=[...cnt.keys()].map(li=>String(g(L.lines[li],'mark')||'')); let px=marks.length?marks[0]:''; marks.forEach(m=>{ while(px&&!m.startsWith(px)) px=px.slice(0,-1); }); px=px.replace(/[^_-]*$/,'');
-  const rows=[...cnt.entries()].map(([li,q])=>{ const l=L.lines[li]; return [String(g(l,'stamp')||''),String(g(l,'mark')||'').slice(px.length),q,String(g(l,'desc')||''),String(g(l,'len')||''),Math.round(l.wt*q*10)/10,Math.round(l.sa*q*100)/100,String(g(l,'tipo2')||''),String(g(l,'coat')||'')]; });
-  const last=P.idx.length?S[P.idx[P.idx.length-1]].ts:Date.now();
-  const json=JSON.stringify({v:1,p:L.project||'',n:L.name||'',pl:P.k||'',d:new Date(last).toISOString().slice(0,16)+'Z',px,r:rows});
-  let enc='';
-  try{ if(typeof CompressionStream!=='undefined'){ const st=new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw')); enc='z'+b64u(new Uint8Array(await new Response(st).arrayBuffer())); } }catch(e){ enc=''; }
-  if(!enc) enc='u'+b64u(new TextEncoder().encode(json));
-  return PAL_URL+'#'+enc; }
-const palCache=new Map();
-async function palQR(P,px){ const link=await palLink(P); return {link,png:qrPng(link,px)}; }
-
-/* ---------- pantalla ---------- */
-function vals(s){ if(s.li>=0) return L.lines[s.li].v; const q=parse(s.code), o={}; L.headers.forEach(h=>{ const k=kind(h); if(k==='mark') o[h]=q.mk; if(k==='stamp') o[h]=q.st; }); return o; }
-const fmt=(n,d=0)=>Number(n||0).toLocaleString(lang==='en'?'en-US':'es-US',{maximumFractionDigits:d,minimumFractionDigits:d});
-const qrCache=new Map();
-function qrMx(text){ const q=qrcode(0,'M'); q.addData(unescape(encodeURIComponent(text)),'Byte'); q.make(); const n=q.getModuleCount(); return {size:n,get:(r,c)=>q.isDark(r,c)}; }
-function qrPng(text,px){ const k=text+'|'+px; if(qrCache.has(k)) return qrCache.get(k); const q=qrMx(text), qz=2, n=q.size+2*qz, s=Math.max(1,Math.floor(px/n)); const c=document.createElement('canvas'); c.width=c.height=n*s;
-  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#000'; for(let r=0;r<q.size;r++) for(let cc=0;cc<q.size;cc++) if(q.get(r,cc)) g.fillRect((cc+qz)*s,(r+qz)*s,s,s);
-  const u=c.toDataURL('image/png'); qrCache.set(k,u); return u; }
-const stTxt=s=>s==='dup'?t('Esta pieza ya se escaneó'):s==='ok'?t('OK'):s==='warn'?t('Ya se despacharon todas'):s==='bad-proj'?t('Otro proyecto'):t('No está en la lista');
-const stCls=s=>s==='ok'?'st-ok':s==='warn'?'st-warn':'st-bad';
-function totals(){ let w=0,a=0; S.forEach(s=>{ if(s.li>=0&&s.status!=='bad-proj'){ const l=L.lines[s.li]; w+=l.wt; a+=l.sa; } });
-  const done=L?L.lines.filter((l,i)=>shipped(i)>=l.qty).length:0; return {w,a,done}; }
-function render(){
-  if(!$('tb')) return;
-  if(!L){ $('work').hidden=true; $('listInfo').textContent=''; return; }
-  $('work').hidden=false; $('truck').value=truck;
-  document.querySelector('#loadCard label span').textContent=t('Cambiar lista de troquelados');
-  const pcs=L.lines.reduce((a,l)=>a+l.qty,0);
-  $('title').textContent=[L.project,L.name].filter(Boolean).join(' · ')||t('Despacho de piezas');
-  $('listInfo').textContent=`${L.file} · ${L.lines.length} ${t('líneas')} · ${fmt(pcs)} ${t('piezas')}`;
-  const T=totals(); $('sN').textContent=fmt(S.filter(s=>s.status==='ok'||s.status==='warn').length); $('sL').textContent=`${T.done} / ${L.lines.length}`; $('sW').textContent=fmt(T.w); $('sS').textContent=fmt(T.a,1);
-  $('th').innerHTML='<tr>'+['#',...L.headers,t('DIBUJO'),t('QR'),t('ESTADO'),t('HORA'),t('NO. PALETA'),''].map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>';
-  const rows=[]; for(let i=S.length-1;i>=0&&rows.length<300;i--){ const s=S[i], l=s.li>=0?L.lines[s.li]:null;
-    rows.push(`<tr><td>${i+1}</td>${L.headers.map(h=>`<td>${esc(vals(s)[h]??'')}</td>`).join('')}<td class="d">${(()=>{ const l=s.li>=0?L.lines[s.li]:null, im=l&&l.img&&IMG.get(l.img); return im?`<img alt="" src="data:image/${im.ext};base64,${im.b64}">`:''; })()}</td><td class="q"><img alt="" src="${qrPng(s.code,112)}"></td><td class="${stCls(s.status)}">${esc(stTxt(s.status))}</td><td>${esc(new Date(s.ts).toLocaleTimeString(lang==='en'?'en-US':'es-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</td><td>${esc(s.truck||'')}</td><td><button class="x" type="button" data-del="${i}" aria-label="×">×</button></td></tr>`); }
-  $('tb').innerHTML=rows.join('');
-  renderPals();
-}
-let palSeq=0;
-async function renderPals(){ const my=++palSeq, box=$('pals'); if(!L||!S.length){ box.innerHTML=''; return; }
-  const PS=pallets(); let n=0,w=0,a=0; PS.forEach(P=>{ n+=P.n; w+=P.w; a+=P.a; });
-  const parts=[];
-  for(const P of PS){ const q=await palQR(P,320); if(my!==palSeq) return;
-    parts.push(`<div class="card pal"><div class="palh">${esc(t('Paleta'))} ${esc(P.k||'—')}</div>
-      <div class="palt"><div><b>${fmt(P.n)}</b><span>${esc(t('piezas'))}</span></div><div><b>${fmt(P.w)}</b><span>lb</span></div><div><b>${fmt(P.a,1)}</b><span>ft²</span></div></div>
-      <div class="palq"><img alt="QR" src="${q.png}"><div><p class="mut" style="margin:0 0 8px">${esc(t('Escanea este QR para ver la lista completa de la paleta.'))}</p>
-      <a class="btn" href="${esc(q.link)}" target="_blank" rel="noopener">${esc(t('Ver lista de la paleta'))}</a> <button class="btn" type="button" data-share="${esc(P.k)}">${esc(t('Compartir QR'))}</button></div></div></div>`); }
-  parts.push(`<div class="card pal tot"><div class="palh">${esc(t('Total despachado'))}</div><div class="palt"><div><b>${fmt(n)}</b><span>${esc(t('piezas'))}</span></div><div><b>${fmt(w)}</b><span>lb</span></div><div><b>${fmt(a,1)}</b><span>ft²</span></div></div></div>`);
-  box.innerHTML=parts.join(''); }
-$('pals').onclick=async e=>{ const b=e.target.closest('[data-share]'); if(!b) return; const P=pallets().find(x=>x.k===b.dataset.share); if(!P) return;
-  const q=await palQR(P,640), blob=await (await fetch(q.png)).blob(), f=new File([blob],`${(L.project||'')}_${t('Paleta')}_${(P.k||'').replace(/[^\w.-]+/g,'_')}.png`,{type:'image/png'});
-  try{ if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],title:f.name,text:q.link}); else { const a=document.createElement('a'); a.href=q.png; a.download=f.name; a.click(); } }catch(err){} };
-
-/* ---------- Excel ---------- */
-const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
-const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-1)/26|0;}return s;};
-function cell(r,c,v,st){ const ref=colL(c)+(r+1), sa=st?` s="${st}"`:''; if(v===''||v==null) return st?`<c r="${ref}"${sa}/>`:'';
-  if(typeof v==='number'&&isFinite(v)) return `<c r="${ref}"${sa}><v>${v}</v></c>`; return `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`; }
-// estilos: 0 normal,1 título,2 encabezado,3 celda con borde,4 OK,5 aviso,6 error,7 número con borde,8 total
-const STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
-<fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF9C0006"/><name val="Arial"/></font></fonts>
-<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D2326"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill></fills>
-<borders count="2"><border/><border><left style="thin"><color rgb="FFB0B7BB"/></left><right style="thin"><color rgb="FFB0B7BB"/></right><top style="thin"><color rgb="FFB0B7BB"/></top><bottom style="thin"><color rgb="FFB0B7BB"/></bottom></border></borders>
-<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="12"><xf/><xf fontId="1" applyFont="1"/>
-<xf fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-<xf borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-<xf fontId="3" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf fontId="3" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf fontId="4" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf fontId="3" numFmtId="164" borderId="1" applyFont="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf><xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf><xf fontId="3" numFmtId="3" borderId="1" applyFont="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
-function sheetXml(rows,{cols,heights,freeze,filter,drawing,merge}){
-  let x=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`;
-  x+=`<sheetViews><sheetView workbookViewId="0">${freeze?`<pane ySplit="${freeze}" topLeftCell="A${freeze+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews>`;
-  if(cols) x+='<cols>'+cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
-  x+='<sheetData>'+rows.map((r,ri)=>`<row r="${ri+1}"${heights&&heights[ri]?` ht="${heights[ri]}" customHeight="1"`:''}>${(r||[]).map((c,ci)=>c==null?'':typeof c==='object'&&!Array.isArray(c)?cell(ri,ci,c.v,c.s):cell(ri,ci,c,0)).join('')}</row>`).join('')+'</sheetData>';
-  if(filter) x+=`<autoFilter ref="${filter}"/>`;
-  if(merge&&merge.length) x+=`<mergeCells count="${merge.length}">${merge.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`;
-  x+=`<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`;
-  if(drawing) x+='<drawing r:id="rId1"/>'; return x+'</worksheet>'; }
-async function download(){
-  if(!L) return; const z=new JSZip(), now=new Date(), H=L.headers, dstr=now.toLocaleDateString(lang==='en'?'en-US':'es-US');
-  const fixed=['#'], hdr=[...fixed,...H,t('DIBUJO'),t('QR'),t('ESTADO'),t('FECHA'),t('HORA'),t('NO. PALETA')], dwCol=fixed.length+H.length, qrCol=dwCol+1;
-  const numK=new Set(['qty','wt','sa','sno']);
-  const R=[[{v:[L.project,L.name].filter(Boolean).join(' · ')+' — '+t('DESPACHO').toUpperCase(),s:1}],[t('Fecha')+': '+dstr],[],hdr.map(h=>({v:h,s:2}))];
-  const hts={3:30}, pics=[], media=new Map();
-  const iw=H.findIndex(h=>kind(h)==='wt'), ia=H.findIndex(h=>kind(h)==='sa'), iq=H.findIndex(h=>kind(h)==='qty');
-  const totRow=(label,n,w,a)=>{ const tr=new Array(hdr.length).fill(null); for(let c=0;c<hdr.length;c++) tr[c]={v:'',s:8}; tr[0]={v:label,s:10};
-    tr[fixed.length+(iq>=0?iq:0)]={v:n,s:11}; if(iw>=0) tr[fixed.length+iw]={v:Math.round(w*100)/100,s:8}; if(ia>=0) tr[fixed.length+ia]={v:Math.round(a*100)/100,s:8}; return tr; };
-  const PS=pallets(); let gn=0,gw=0,ga=0; const merges=[], qc=fixed.length+(iq>=0?iq:0), mergeTot=()=>{ if(qc>1) merges.push(`A${R.length}:${colL(qc-1)}${R.length}`); };
-  for(const P of PS){
-    P.idx.forEach(i=>{ const s=S[i], l=s.li>=0?L.lines[s.li]:null, d=new Date(s.ts);
-      const row=[{v:i+1,s:3}];
-      const VV=vals(s); H.forEach(h=>{ const v=VV[h]??''; row.push({v:v===''||v==null?'':v,s:typeof v==='number'&&(kind(h)==='wt'||kind(h)==='sa')?7:3}); });
-      row.push({v:'',s:3}); row.push({v:'',s:3}); row.push({v:stTxt(s.status),s:s.status==='ok'?4:s.status==='warn'?5:6});
-      row.push({v:d.toLocaleDateString(lang==='en'?'en-US':'es-US'),s:3}); row.push({v:d.toLocaleTimeString(lang==='en'?'en-US':'es-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),s:3}); row.push({v:s.truck||'',s:3});
-      R.push(row); const ri=R.length-1; hts[ri]=62;
-      if(!media.has(s.code)) media.set(s.code,{f:'qr'+(media.size+1)+'.png',qr:s.code}); pics.push({r:ri,c:qrCol,img:media.get(s.code).f,cx:74*9525,cy:74*9525});
-      const im=l&&l.img&&IMG.get(l.img); if(im){ const k='d:'+l.img; if(!media.has(k)) media.set(k,{f:'dw'+(media.size+1)+'.'+(im.ext==='jpeg'?'jpeg':'png'),im}); const sc=Math.min(1,(180*9525)/im.cx,(74*9525)/im.cy); pics.push({r:ri,c:dwCol,img:media.get(k).f,cx:Math.round(im.cx*sc),cy:Math.round(im.cy*sc)}); } });
-    // total de la paleta + QR con la lista
-    const tr=totRow(t('Total paleta')+' '+(P.k||'—'),P.n,P.w,P.a); tr[qrCol+1]={v:'← '+t('QR DE LA PALETA')+': '+t('Escanea para ver la lista'),s:10};
-    R.push(tr); mergeTot(); const ri=R.length-1; hts[ri]=140;
-    const link=await palLink(P); const k='p:'+P.k; media.set(k,{f:'pal'+(media.size+1)+'.png',qr:link,big:true}); pics.push({r:ri,c:dwCol,img:media.get(k).f,cx:170*9525,cy:170*9525});
-    R.push([]); gn+=P.n; gw+=P.w; ga+=P.a; }
-  R.push(totRow(t('Total despachado'),gn,gw,ga)); mergeTot(); hts[R.length-1]=24;
-  const wid=h=>{ const k=kind(h); return k==='desc'?20:k==='mark'?18:k==='len'?13:k==='tipo2'?13:k==='tipo'?14:k==='coat'?12:k==='wt'||k==='sa'?12:9; };
-  const cols=[5,...H.map(wid),27,11,18,11,12,14];
-  // resumen por línea
-  const RS=[[{v:[L.project,L.name].filter(Boolean).join(' · ')+' — '+t('Resumen').toUpperCase(),s:1}],[],[ t('HOJA'),...H,t('DESPACHADO'),t('PENDIENTE')].map(h=>({v:h,s:2}))];
-  L.lines.forEach((l,i)=>{ const n=shipped(i), p=Math.max(0,l.qty-n); RS.push([{v:l.sheet,s:3},...H.map(h=>({v:l.v[h]??'',s:3})),{v:n,s:n>=l.qty?4:n>0?5:3},{v:p,s:p?3:4}]); });
-  z.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${pics.length?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':''}</Types>`);
-  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-  const n1=t('DESPACHO').toUpperCase().slice(0,31), n2=t('Resumen').toUpperCase().slice(0,31);
-  z.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xe(n1)}" sheetId="1" r:id="rId1"/><sheet name="${xe(n2)}" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${xe(n1)}'!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="1">'${xe(n2)}'!$3:$3</definedName></definedNames></workbook>`);
-  z.file('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
-  z.file('xl/styles.xml',STYLES);
-  const last=colL(hdr.length-1);
-  z.file('xl/worksheets/sheet1.xml',sheetXml(R,{cols,heights:hts,freeze:4,filter:null,merge:merges,drawing:pics.length>0}));
-  z.file('xl/worksheets/sheet2.xml',sheetXml(RS,{cols:[16,...H.map(wid),12,12],heights:{2:30},freeze:3,filter:`A3:${colL(H.length+2)}${RS.length}`}));
-  if(pics.length){
-    z.file('xl/worksheets/_rels/sheet1.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
-    const ids=new Map(); let rel='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
-    media.forEach(m=>{ const f=m.f, id='rId'+(ids.size+1); ids.set(f,id); rel+=`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${f}"/>`;
-      z.file('xl/media/'+f,m.qr!=null?qrPng(m.qr,m.big?720:240).split(',')[1]:m.im.b64,{base64:true}); });
-    z.file('xl/drawings/_rels/drawing1.xml.rels',rel+'</Relationships>');
-    const E=9525, sz=74*E; let dr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
-    pics.forEach((p,i)=>{ const cw=Math.round(((cols[p.c]||10)*7+5)*E), off=Math.max(2*E,Math.round((cw-p.cx)/2)); dr+=`<xdr:oneCellAnchor><xdr:from><xdr:col>${p.c}</xdr:col><xdr:colOff>${off}</xdr:colOff><xdr:row>${p.r}</xdr:row><xdr:rowOff>${Math.max(2*E,Math.round(((hts[p.r]||15)*4/3*E-p.cy)/2))}</xdr:rowOff></xdr:from><xdr:ext cx="${p.cx}" cy="${p.cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i+2}" name="Pic ${i+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="${ids.get(p.img)}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`; });
-    z.file('xl/drawings/drawing1.xml',dr+'</xdr:wsDr>'); }
-  const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
-  const pad=n=>String(n).padStart(2,'0'), fn=`${(L.project||'Proyecto').replace(/[^\w.-]+/g,'_')}_${t('DESPACHO').toUpperCase()}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
-  if(lastUrl) URL.revokeObjectURL(lastUrl); lastUrl=URL.createObjectURL(blob); lastFile=new File([blob],fn,{type:blob.type});
-  const a=document.createElement('a'); a.href=lastUrl; a.download=fn; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);
-  $('dlName').textContent=t('Excel listo')+': '+fn; const o=$('openBtn'); o.href=lastUrl; o.download=fn;
-  $('shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]})); $('dlCard').hidden=false; $('dlCard').scrollIntoView({behavior:'smooth',block:'center'}); return fn; }
-let lastUrl=null,lastFile=null;
-$('shareBtn').onclick=async()=>{ if(!lastFile) return; try{ await navigator.share({files:[lastFile],title:lastFile.name}); }catch(e){ if(e&&e.name!=='AbortError') show('bad',String(e.message||e)); } };
-EN['DESPACHO']='SHIPPING';
-$('xlsBtn').onclick=()=>download().catch(e=>show('bad',String(e.message||e)));
-window.__desp={scan,download,get L(){return L},get S(){return S}};
-/* ---------- instalar como app ---------- */
-let instEv=null; const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
-window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); instEv=e; if(!standalone()){ $('instCard').hidden=false; $('instBtn').hidden=false; } });
-window.addEventListener('appinstalled',()=>{ $('instCard').hidden=true; });
-if(!standalone()&&/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){ $('instCard').hidden=false; $('instBtn').hidden=true; $('instIos').hidden=false; }
-$('instBtn').onclick=async()=>{ if(!instEv) return; instEv.prompt(); try{ await instEv.userChoice; }catch(e){} instEv=null; $('instCard').hidden=true; };
-paintLang();
-IDB.get('imgs').then(a=>{ if(a&&L&&!IMG.size){ a.forEach(([k,v])=>IMG.set(k,v)); render(); } });
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

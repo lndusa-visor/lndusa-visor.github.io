@@ -73,10 +73,10 @@ function render(){
   $('h1').textContent=`${t('Paleta')} ${D.pl||'—'}`; document.title=`${t('Paleta')} ${D.pl||''} · ${D.p||''}`;
   const dt=D.d?new Date(D.d):null;
   $('sub').textContent=[D.p,D.n,dt&&!isNaN(dt)?dt.toLocaleString(lang==='en'?'en-US':'es-US',{dateStyle:'medium',timeStyle:'short'}):''].filter(Boolean).join(' · ');
-  const vis=D.p?`../${encodeURIComponent(D.p)}/?lang=${lang}#`:'';
+  const visOf=r=>{ const pj=r[9]||(String(D.p||'').includes(',')?'':D.p); return pj?`../${encodeURIComponent(pj)}/?lang=${lang}#`:''; };
   const tok=x=>String(x??'').trim().replace(/[^A-Za-z0-9._~-]+/g,'_');
-  const rows=D.r.map(r=>{ const mk=(D.px||'')+r[1];
-    return `<tr><td>${vis?`<a href="${esc(vis+tok(mk)+'~'+tok(r[0]))}" title="${esc(t('Abre el visor de la pieza'))}">${esc(r[0])}</a>`:esc(r[0])}</td><td>${esc(mk)}</td><td class="n">${fmt(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(t(r[7]||''))}</td><td>${esc(r[8]||'')}</td><td class="n">${fmt(r[5],1)}</td><td class="n">${fmt(r[6],2)}</td></tr>`; }).join('');
+  const rows=D.r.map(r=>{ const mk=(D.px||'')+r[1], vis=r[1]?visOf(r):'';
+    return `<tr><td>${vis?`<a href="${esc(vis+tok(mk)+'~'+tok(r[0]))}" title="${esc(t('Abre el visor de la pieza'))}">${esc(r[0])}</a>`:esc(r[0])}</td><td>${esc(r[1]?mk:'')}</td><td class="n">${fmt(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(t(r[7]||''))}</td><td>${esc(r[8]||'')}</td><td class="n">${fmt(r[5],1)}</td><td class="n">${fmt(r[6],2)}</td></tr>`; }).join('');
   $('body').innerHTML=`<div class="tot"><div><b>${fmt(n)}</b><span>${esc(t('Piezas'))}</span></div><div><b>${fmt(D.r.length)}</b><span>${esc(t('Líneas'))}</span></div><div><b>${fmt(w)}</b><span>${esc(t('Peso (lb)'))}</span></div><div><b>${fmt(s,1)}</b><span>${esc(t('Superficie (ft²)'))}</span></div></div>
    <div class="tw"><table><thead><tr>${['TROQUEL','MARCA','CANT.','DESCRIPCIÓN','LARGO','SIMPLE/COMPUESTA','COATING','PESO (lb)','SUPERFICIE (ft²)'].map((h,i)=>`<th class="${i===2||i>6?'n':''}">${esc(t(h))}</th>`).join('')}</tr></thead>
    <tbody>${rows}</tbody><tfoot><tr><td colspan="2">${esc(t('TOTAL'))}</td><td class="n">${fmt(n)}</td><td colspan="4"></td><td class="n">${fmt(w,1)}</td><td class="n">${fmt(s,2)}</td></tr></tfoot></table></div>`; }
