@@ -474,7 +474,7 @@ const PL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSh
 <xf fontId="3" applyFont="1"/>
 <xf fontId="4" applyFont="1" applyAlignment="1"><alignment vertical="bottom"/></xf>
 <xf fontId="5" borderId="2" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
-<xf fontId="4" fillId="2" borderId="3" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom" indent="1"/></xf>
+<xf fontId="4" fillId="2" borderId="3" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom" indent="1" wrapText="1"/></xf>
 <xf fontId="6" fillId="2" borderId="3" numFmtId="3" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top" indent="1"/></xf>
 <xf fontId="6" fillId="2" borderId="3" numFmtId="164" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top" indent="1"/></xf>
 <xf fontId="7" applyFont="1"/>
@@ -508,24 +508,25 @@ async function genPL(x){
   // revisión: si cambió algo desde la última vez sube la Rev y se resalta lo nuevo
   const ids=plScans(x).map(s=>s.id), sig=plSig(x);
   if(x.state!=='closed'){ if(x.rev<0){ x.rev=0; x.nw=[]; } else if(sig!==x.sig){ x.rev++; x.nw=ids.filter(i=>!x.gen.includes(i)); } x.gen=ids; x.sig=sig; x.genAt=Date.now(); savePLs(); }
+  const E=lang==='en', W=(es,en)=>E?en:es, SH=E?'PACKAGES':'BULTOS';
   const NW=new Set(x.nw||[]), pr=plProjs(x).map(projName), plno=x.no||'PL';
   // ---------- hoja BULTOS (dimensiones y peso editables; CBM y kg con fórmula) ----------
-  const B=[[ 'BULTO','TIPO','LARGO (in)','ANCHO (in)','ALTO (in)','CBM (m³)','PESO BRUTO (lb)','PESO BRUTO (kg)','LÍNEAS','CANTIDAD'].map(v=>({v,s:26}))];
+  const B=[(E?['PACKAGE','TYPE','LENGTH (in)','WIDTH (in)','HEIGHT (in)','CBM (m³)','GROSS WEIGHT (lb)','GROSS WEIGHT (kg)','LINES','QUANTITY']:['BULTO','TIPO','LARGO (in)','ANCHO (in)','ALTO (in)','CBM (m³)','PESO BRUTO (lb)','PESO BRUTO (kg)','LÍNEAS','CANTIDAD']).map(v=>({v,s:26}))];
   // ---------- hoja PL ----------
   const R=[], M=[], H={}; const NC=8;
   const put=(r,c,v)=>{ (R[r]=R[r]||[])[c]=v; };
   put(0,0,{v:'PACKING LIST · LND SHIPPING TRACKER',s:1}); put(1,0,{v:plno,s:2}); H[1]=30; if(x.rev>0) put(1,7,{v:'Rev '+x.rev,s:32});
   put(2,0,{v:`${x.orig||'—'} → ${x.dest||'—'} · PL Date ${usDate(x.date)||'—'}`,s:3});
-  const grp=[[0,1],[2,3],[4,5],[6,7]], fields=[[['PL DATE',usDate(x.date)],['ORIGEN',x.orig],['DESTINO',x.dest],['ESTATUS',x.est]],[['COLLECTION DATE',usDate(x.coll)],['TRÁNSITO',x.tran],['ETD',usDate(x.etd)],['ETA',usDate(x.eta)]],[['PROYECTO(S)',pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
+  const grp=[[0,1],[2,3],[4,5],[6,7]], fields=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
   let r=4; fields.forEach(fr=>{ fr.forEach(([lab,val],gi)=>{ const [a,b]=grp[gi]; put(r,a,{v:lab,s:4}); put(r+1,a,{v:val||'—',s:5}); for(let c=a+1;c<=b;c++) put(r+1,c,{v:'',s:5}); if(b>a){ M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`,`${colL(a)}${r+2}:${colL(b)}${r+2}`); } }); H[r]=14; H[r+1]=20; r+=2; });
-  r++; const kr=r; H[kr]=16; H[kr+1]=28; r+=3;
-  put(r,0,{v:'DETALLE POR BULTO',s:9}); r++;
-  const hdrRow=r; ['Item','Material','Descripción','Proyecto','PO','Heat / Serial','Unidad','Cantidad'].forEach((h,c)=>put(r,c,{v:h,s:10})); H[r]=18; r++;
+  r++; const kr=r; H[kr]=24; H[kr+1]=28; r+=3;
+  put(r,0,{v:W('DETALLE POR BULTO','DETAIL BY PACKAGE'),s:9}); r++;
+  const hdrRow=r; (E?['Item','Material','Description','Project','PO','Heat / Serial','Unit','Quantity']:['Item','Material','Descripción','Proyecto','PO','Heat / Serial','Unidad','Cantidad']).forEach((h,c)=>put(r,c,{v:h,s:10})); H[r]=18; r++;
   let item=0; const subRows=[], itemRanges=[]; let totN=0,totL=0,totCbm=0,totLb=0;
   pals.forEach((p,pi)=>{ const br=pi+2, LN=palLines(p.id), lab=palLabel(p), c=cbm(p), lb=num(p.gross);
     const pr0=r; R[r]=[]; for(let c2=0;c2<NC;c2++) put(r,c2,{v:'',s:11});
-    const txt=`${lab} · ${p.type||''} · ${num(p.L)} × ${num(p.W)} × ${num(p.H)} in · CBM ${c.toFixed(2)} m³ · Peso Bruto ${fmtUS(lb)} lb / ${fmtUS(Math.round(lb*0.4536))} kg`;
-    put(r,0,{v:txt,s:11,f:`BULTOS!A${br}&" · "&BULTOS!B${br}&" · "&BULTOS!C${br}&" × "&BULTOS!D${br}&" × "&BULTOS!E${br}&" in · CBM "&TEXT(BULTOS!F${br},"0.00")&" m³ · Peso Bruto "&TEXT(BULTOS!G${br},"#,##0")&" lb / "&TEXT(BULTOS!H${br},"#,##0")&" kg"`});
+    const txt=`${lab} · ${p.type||''} · ${num(p.L)} × ${num(p.W)} × ${num(p.H)} in · CBM ${c.toFixed(2)} m³ · ${W('Peso Bruto','Gross Weight')} ${fmtUS(lb)} lb / ${fmtUS(Math.round(lb*0.4536))} kg`;
+    put(r,0,{v:txt,s:11,f:`${SH}!A${br}&" · "&${SH}!B${br}&" · "&${SH}!C${br}&" × "&${SH}!D${br}&" × "&${SH}!E${br}&" in · CBM "&TEXT(${SH}!F${br},"0.00")&" m³ · ${W('Peso Bruto','Gross Weight')} "&TEXT(${SH}!G${br},"#,##0")&" lb / "&TEXT(${SH}!H${br},"#,##0")&" kg"`});
     M.push(`A${r+1}:H${r+1}`); H[r]=20; r++;
     const first=r; let n=0;
     LN.forEach(o=>{ item++; const isNew=o.ids.some(id=>NW.has(id)), sl=isNew?15:12, sc=isNew?16:13, sn=isNew?17:14;
@@ -535,7 +536,7 @@ async function genPL(x){
       R[r]=[{v:item,s:sc},{v:mat,s:sl},{v:desc,s:sl},{v:proj,s:sc},{v:'',s:sc},{v:'',s:sc},{v:unit,s:sc},{v:o.q,s:sn}]; n+=o.q; r++; });
     for(let k=0;k<2;k++){ R[r]=[{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25}]; r++; }   // filas libres para agregar a mano
     const last=r-1; itemRanges.push([first,last]);
-    R[r]=[{v:`Subtotal ${lab} · ${LN.length} ${LN.length===1?'línea':'líneas'}`,s:18,f:`"Subtotal "&BULTOS!A${br}&" · "&BULTOS!I${br}&IF(BULTOS!I${br}=1," línea"," líneas")`},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:n,s:19,f:`BULTOS!J${br}`}];
+    R[r]=[{v:`Subtotal ${lab} · ${LN.length} ${LN.length===1?W('línea','line'):W('líneas','lines')}`,s:18,f:`"Subtotal "&${SH}!A${br}&" · "&${SH}!I${br}&IF(${SH}!I${br}=1," ${W('línea','line')}"," ${W('líneas','lines')}")`},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:n,s:19,f:`${SH}!J${br}`}];
     M.push(`A${r+1}:G${r+1}`); subRows.push(r); r++;
     B.push([{v:lab,s:27},{v:p.type||'',s:27},{v:num(p.L),s:30},{v:num(p.W),s:30},{v:num(p.H),s:30},{v:c,s:28,f:`ROUND(C${br}*D${br}*E${br}*0.000016387064,2)`},{v:lb,s:30},{v:Math.round(lb*0.4536),s:29,f:`ROUND(G${br}*0.4536,0)`},
       {v:LN.length,s:29,f:`COUNT(PL!H${first+1}:H${last+1})`},{v:n,s:29,f:`SUM(PL!H${first+1}:H${last+1})`}]);
@@ -543,20 +544,20 @@ async function genPL(x){
   const nb=pals.length, bl=nb+1, bt=nb+2;
   B.push([{v:'TOTAL',s:26},{v:'',s:26},{v:'',s:26},{v:'',s:26},{v:'',s:26},{v:Math.round(totCbm*100)/100,s:28,f:`SUM(F2:F${bl})`},{v:totLb,s:29,f:`SUM(G2:G${bl})`},{v:Math.round(totLb*0.4536),s:29,f:`SUM(H2:H${bl})`},{v:totL,s:29,f:`SUM(I2:I${bl})`},{v:totN,s:29,f:`SUM(J2:J${bl})`}]);
   // cuadros de resumen
-  const K=[['BULTOS',nb,7,`COUNTA(BULTOS!A2:A${bl})`,[0,1]],['LÍNEAS',totL,7,`BULTOS!I${bt}`,[2,2]],['CANTIDAD TOTAL',totN,31,`BULTOS!J${bt}`,[3,3]],['CBM (M³)',Math.round(totCbm*100)/100,8,`BULTOS!F${bt}`,[4,4]],['PESO BRUTO (LB)',totLb,7,`BULTOS!G${bt}`,[5,6]],['PESO BRUTO (KG)',Math.round(totLb*0.4536),7,`BULTOS!H${bt}`,[7,7]]];
+  const K=[[W('BULTOS','PACKAGES'),nb,7,`COUNTA(${SH}!A2:A${bl})`,[0,1]],[W('LÍNEAS','LINES'),totL,7,`${SH}!I${bt}`,[2,2]],[W('CANTIDAD TOTAL','TOTAL QUANTITY'),totN,31,`${SH}!J${bt}`,[3,3]],['CBM (M³)',Math.round(totCbm*100)/100,8,`${SH}!F${bt}`,[4,4]],[W('PESO BRUTO (LB)','GROSS WEIGHT (LB)'),totLb,7,`${SH}!G${bt}`,[5,6]],[W('PESO BRUTO (KG)','GROSS WEIGHT (KG)'),Math.round(totLb*0.4536),7,`${SH}!H${bt}`,[7,7]]];
   K.forEach(([lab,v,st,f,[a,b]])=>{ put(kr,a,{v:lab,s:6}); put(kr+1,a,{v,s:st,f}); for(let c=a+1;c<=b;c++){ put(kr,c,{v:'',s:6}); put(kr+1,c,{v:'',s:st}); } if(b>a) M.push(`${colL(a)}${kr+1}:${colL(b)}${kr+1}`,`${colL(a)}${kr+2}:${colL(b)}${kr+2}`); });
   // total
-  R[r]=[{v:`Total ${plno} · ${nb} ${nb===1?'bulto':'bultos'} · ${totL} líneas · CBM ${totCbm.toFixed(2)} m³ · Peso Bruto ${fmtUS(totLb)} lb / ${fmtUS(Math.round(totLb*0.4536))} kg`,s:20,
-    f:`"Total ${plno.replace(/"/g,'""')} · "&COUNTA(BULTOS!A2:A${bl})&IF(COUNTA(BULTOS!A2:A${bl})=1," bulto"," bultos")&" · "&BULTOS!I${bt}&" líneas · CBM "&TEXT(BULTOS!F${bt},"0.00")&" m³ · Peso Bruto "&TEXT(BULTOS!G${bt},"#,##0")&" lb / "&TEXT(BULTOS!H${bt},"#,##0")&" kg"`},
-    {v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:totN,s:21,f:`BULTOS!J${bt}`}];
+  R[r]=[{v:`Total ${plno} · ${nb} ${nb===1?W('bulto','package'):W('bultos','packages')} · ${totL} ${W('líneas','lines')} · CBM ${totCbm.toFixed(2)} m³ · ${W('Peso Bruto','Gross Weight')} ${fmtUS(totLb)} lb / ${fmtUS(Math.round(totLb*0.4536))} kg`,s:20,
+    f:`"Total ${plno.replace(/"/g,'""')} · "&COUNTA(${SH}!A2:A${bl})&IF(COUNTA(${SH}!A2:A${bl})=1," ${W('bulto','package')}"," ${W('bultos','packages')}")&" · "&${SH}!I${bt}&" ${W('líneas','lines')} · CBM "&TEXT(${SH}!F${bt},"0.00")&" m³ · ${W('Peso Bruto','Gross Weight')} "&TEXT(${SH}!G${bt},"#,##0")&" lb / "&TEXT(${SH}!H${bt},"#,##0")&" kg"`},
+    {v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:totN,s:21,f:`${SH}!J${bt}`}];
   M.push(`A${r+1}:G${r+1}`); H[r]=22; r++;
-  put(r,0,{v:'CBM y peso bruto se cuentan una sola vez por bulto (kg = lb × 0.4536). Dimensiones y peso bruto se cambian en la hoja BULTOS; las filas amarillas libres sirven para agregar piezas a mano.'+(x.rev>0&&NW.size?` Rev ${x.rev}: en amarillo lo agregado desde la versión anterior.`:''),s:22}); M.push(`A${r+1}:H${r+1}`); H[r]=26; r+=3;
-  [[0,1,'Preparado por'],[3,4,'Revisado por'],[6,7,'Recibido por']].forEach(([a,b,lab])=>{ put(r,a,{v:lab,s:23}); for(let c=a+1;c<=b;c++) put(r,c,{v:'',s:23}); M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`); }); r+=2;
-  put(r,0,{v:'LND | CONFIDENTIAL',s:4}); const now=new Date(); put(r,7,{v:`Generado ${now.toLocaleDateString('en-US')} ${now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`,s:24});
+  put(r,0,{v:W('CBM y peso bruto se cuentan una sola vez por bulto (kg = lb × 0.4536). Dimensiones y peso bruto se cambian en la hoja BULTOS; las filas amarillas libres sirven para agregar piezas a mano.','CBM and gross weight are counted once per package (kg = lb × 0.4536). Dimensions and gross weight are changed in the PACKAGES sheet; the blank yellow rows are for adding pieces by hand.')+(x.rev>0&&NW.size?W(` Rev ${x.rev}: en amarillo lo agregado desde la versión anterior.`,` Rev ${x.rev}: added since the previous version in yellow.`):''),s:22}); M.push(`A${r+1}:H${r+1}`); H[r]=26; r+=3;
+  [[0,1,W('Preparado por','Prepared by')],[3,4,W('Revisado por','Reviewed by')],[6,7,W('Recibido por','Received by')]].forEach(([a,b,lab])=>{ put(r,a,{v:lab,s:23}); for(let c=a+1;c<=b;c++) put(r,c,{v:'',s:23}); M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`); }); r+=2;
+  put(r,0,{v:'LND | CONFIDENTIAL',s:4}); const now=new Date(); put(r,7,{v:`${W('Generado','Generated')} ${now.toLocaleDateString('en-US')} ${now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`,s:24});
   for(let i=0;i<R.length;i++) if(!R[i]) R[i]=[];
   const z=new JSZip();
   z.file('[Content_Types].xml',CT(2)); z.file('_rels/.rels',RELS0);
-  z.file('xl/workbook.xml',wbXml(['PL','BULTOS'],`<definedName name="_xlnm.Print_Titles" localSheetId="0">PL!$${hdrRow+1}:$${hdrRow+1}</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">PL!$A$1:$H$${R.length}</definedName>`));
+  z.file('xl/workbook.xml',wbXml(['PL',SH],`<definedName name="_xlnm.Print_Titles" localSheetId="0">PL!$${hdrRow+1}:$${hdrRow+1}</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">PL!$A$1:$H$${R.length}</definedName>`));
   z.file('xl/_rels/workbook.xml.rels',wbRels(2)); z.file('xl/styles.xml',PL_STYLES);
   z.file('xl/worksheets/sheet1.xml',sheetXml(R,{cols:[7,14,44,14,16,13,8,15],heights:H,merge:M,portrait:true,margins:0.4}));
   z.file('xl/worksheets/sheet2.xml',sheetXml(B,{cols:[16,16,11,11,11,11,15,15,10,12],heights:{0:30},freeze:1}));
