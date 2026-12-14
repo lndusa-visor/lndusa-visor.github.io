@@ -18,7 +18,7 @@ const C=[{"n": 1, "qty": 14, "kg": "93.694", "lb": "206.6", "rows": [["1", "PLAT
 function pick(){let h=decodeURIComponent((location.hash||'').slice(1)).replace(/\+/g,' ');const q=new URLSearchParams(location.search).get('c');
  let n=0,pc='';if(q){const m=q.match(/(\d)/);if(m)n=+m[1];}
  if(h){const p=h.split('~');const st=(p[1]||'').toUpperCase(),mk=(p[0]||'').toUpperCase();let m=st.match(/N\s*\.?\s*O?\.?\s*(\d)/)||mk.match(/(\d)\s*$/)||mk.match(/N(\d)/);if(m)n=+m[1];
-  if(/^\d+-\d+$/.test(p[3]||''))pc=p[3].split('-')[1];}
+  if(/^\d+-\d+$/.test(p[3]||''))pc=p[3].split('-')[0];}
  return {n:(n>=1&&n<=4)?n:0,pc};}
 function draw(){const {n,pc}=pick();const nav=document.getElementById('nav');
  nav.innerHTML=C.map(c=>`<a href="#COLUMN No. ${c.n}~N${c.n}" class="${c.n===n?'on':''}">N${c.n} <span style="font-weight:400">×${c.qty}</span></a>`).join('');
