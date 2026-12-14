@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>US.068.5 MCC (28 COLUMNAS)</title>
+<style>:root{color-scheme:light dark;--bg:#fff;--ink:#111;--band:#d7d7d7;--line:#ccc;--acc:#b5532a}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--ink:#eef1f4;--band:#2a2f35;--line:#3a4048;--acc:#e07a4a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--band);padding:18px max(5vw,16px)}h1{margin:0;font-size:34px;line-height:1.05}header p{margin:4px 0 0}
+.tq{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:6px;background:var(--acc);color:#fff;font-size:20px;vertical-align:middle}
+main{max-width:760px;margin:auto;padding:16px max(4vw,12px)}figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}img{display:block;width:100%;height:auto}
+.k{display:flex;flex-wrap:wrap;gap:12px 28px;margin:16px 0}.k b{display:block;font-size:24px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}.n{text-align:right}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}nav a{flex:1;min-width:70px;text-align:center;padding:10px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;font-weight:600}
+nav a.on{background:var(--acc);color:#fff;border-color:var(--acc)}.pc{font-size:18px;font-weight:600;margin-top:6px}small{display:block;margin-top:16px;opacity:.7}</style></head><body>
+<header><h1 id="t">US.068.5 MCC</h1><p id="s">US.068.5 MCC (28 COLUMNAS) · Drawing F01 Columns</p><div class="pc" id="pc"></div></header>
+<main><nav id="nav"></nav><div id="v"></div>
+<small>Dimensions in mm unless noted. Source: GIM drawing F01, rev. D 11/23/2026.</small></main>
+<script>
+const C=[{"n": 1, "qty": 14, "kg": "93.694", "lb": "206.6", "rows": [["1", "PLATE HR 1/2\" 300x300 mm", "1"], ["2", "HEA 140 L=3251 mm", "1"], ["3", "PLATE HR 3/8\" 250x250 mm", "1"], ["142", "HEX SCREW SS M8x25", "2"]]}, {"n": 2, "qty": 8, "kg": "93.683", "lb": "206.5", "rows": [["1", "PLATE HR 1/2\" 300x300 mm", "1"], ["2", "HEA 140 L=3251 mm", "1"], ["3", "PLATE HR 3/8\" 250x250 mm", "1"], ["142", "HEX SCREW SS M8x25", "1"]]}, {"n": 3, "qty": 3, "kg": "93.683", "lb": "206.5", "rows": [["1", "PLATE HR 1/2\" 300x300 mm", "1"], ["2", "HEA 140 L=3251 mm", "1"], ["4", "PLATE HR 3/8\" 250x250 mm", "1"], ["142", "HEX SCREW SS M8x25", "1"]]}, {"n": 4, "qty": 3, "kg": "93.683", "lb": "206.5", "rows": [["1", "PLATE HR 1/2\" 300x300 mm", "1"], ["2", "HEA 140 L=3251 mm", "1"], ["4", "PLATE HR 3/8\" 250x250 mm", "1"], ["142", "HEX SCREW SS M8x25", "1"]]}];
+function pick(){let h=decodeURIComponent((location.hash||'').slice(1)).replace(/\+/g,' ');const q=new URLSearchParams(location.search).get('c');
+ let n=0,pc='';if(q){const m=q.match(/(\d)/);if(m)n=+m[1];}
+ if(h){const p=h.split('~');const st=(p[1]||'').toUpperCase(),mk=(p[0]||'').toUpperCase();let m=st.match(/N\s*\.?\s*O?\.?\s*(\d)/)||mk.match(/(\d)\s*$/)||mk.match(/N(\d)/);if(m)n=+m[1];
+  if(/^\d+-\d+$/.test(p[3]||''))pc=p[3].split('-')[1];}
+ return {n:(n>=1&&n<=4)?n:0,pc};}
+function draw(){const {n,pc}=pick();const nav=document.getElementById('nav');
+ nav.innerHTML=C.map(c=>`<a href="#COLUMN No. ${c.n}~N${c.n}" class="${c.n===n?'on':''}">N${c.n} <span style="font-weight:400">×${c.qty}</span></a>`).join('');
+ const v=document.getElementById('v');
+ if(!n){document.getElementById('t').textContent='US.068.5 MCC';document.getElementById('pc').textContent='';
+  v.innerHTML='<p>28 columnas · 4 tipos. Toca una columna para ver su plano.</p>'+C.map(c=>`<a href="#COLUMN No. ${c.n}~N${c.n}" style="color:inherit;text-decoration:none"><h2>COLUMN No. ${c.n} <span class="tq">N${c.n}</span> · ×${c.qty}</h2><figure><img src="col${c.n}.png" alt="Column No. ${c.n}" loading="lazy"></figure></a>`).join('');return;}
+ const c=C[n-1];document.title='COLUMN No. '+n+' – US.068.5';
+ document.getElementById('t').innerHTML='COLUMN No. '+n+'<span class="tq">N'+n+'</span>';
+ document.getElementById('pc').textContent=pc?('Pieza '+pc+' de '+c.qty):'';
+ v.innerHTML=`<div class="k"><div>QTY<b>${c.qty}</b></div><div>Weight / unit<b>${c.kg} kg</b>${c.lb} lb</div></div>
+ <figure><img src="col${n}.png" alt="Column No. ${n} drawing"></figure>
+ <h2>Parts (per column)</h2><table><tr><th>Item</th><th>Description</th><th class="n">Qty</th></tr>${c.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;')}</td><td class="n">${r[2]}</td></tr>`).join('')}</table>`;
+ scrollTo(0,0);}
+addEventListener('hashchange',draw);draw();
+</script></body></html>
