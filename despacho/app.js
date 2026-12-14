@@ -14,6 +14,7 @@ const EN={'Despacho':'Shipping','Despacho de piezas':'Piece shipping',
  'Largo (in)':'Length (in)','Ancho (in)':'Width (in)','Alto (in)':'Height (in)','Pistola o código (Enter)':'Scanner gun or code (Enter)',
  'Escanear con cámara':'Scan with camera','Agregar pieza extra':'Add extra piece','Piezas escaneadas':'Pieces scanned','Faltan por escanear':'Left to scan','Líneas completas':'Lines complete','Peso (lb)':'Weight (lb)',
  'Deshacer último':'Undo last','Excel de despacho del proyecto':'Project shipping Excel','Compartir o guardar Excel':'Share or save Excel','Abrir Excel':'Open Excel',
+ 'Si no ves el botón de compartir, el archivo está en Descargas: adjúntalo desde ahí en Teams, WhatsApp o correo.':'If you don\'t see the share button, the file is in Downloads: attach it from there in Teams, WhatsApp or email.',
  'Si no aparece en Descargas, usa «Compartir o guardar Excel» para mandarlo por correo, Teams o WhatsApp, o guardarlo en Archivos o Drive.':'If it doesn\'t show in Downloads, use «Share or save Excel» to send it by email, Teams or WhatsApp, or save it to Files or Drive.',
  'Pendientes por escanear':'Pending to scan','Buscar troquel, marca o descripción':'Search stamp, mark or description','Escaneos de la paleta':'Pallet scans','Paletas':'Pallets','Packing List':'Packing List',
  'Nuevo Packing List':'New Packing List','El PL queda abierto: puedes seguir agregando paletas y piezas y volver a generarlo (Rev 1, Rev 2…). Al cerrarlo ya no se le agrega nada.':'The PL stays open: you can keep adding pallets and pieces and generate it again (Rev 1, Rev 2…). Once closed nothing else is added.',
@@ -34,7 +35,14 @@ const EN={'Despacho':'Shipping','Despacho de piezas':'Piece shipping',
  'Elige al menos una paleta con piezas.':'Choose at least one pallet with pieces.','Excel listo':'Excel ready','Lista':'List','DESPACHO':'SHIPPING','Resumen':'Summary',
  'FECHA':'DATE','HORA':'TIME','ESTADO':'STATUS','QR':'QR','DIBUJO':'DRAWING','NO. PALETA':'PALLET NO.','HOJA':'SHEET','DESPACHADO':'SHIPPED','PENDIENTE':'PENDING',
  'Nada pendiente.':'Nothing pending.','Sin resultados.':'No results.','Carga primero la lista de troquelados.':'Load the stamp list first.','Escribe la descripción.':'Type the description.',
- 'proyecto':'project','Proyecto actual':'Current project','paleta':'pallet','Archivo':'File','Reemplazada':'Replaced','Cargada':'Loaded',
+ 'proyecto':'project','Proyecto actual':'Current project',
+ 'PL en vivo':'Live PL','Escanea una pieza y el PL se arma aquí.':'Scan a piece and the PL builds here.','Bultos':'Packages','Medidas':'Dimensions','Todas':'All','Quitar':'Remove',
+ 'Completa':'Complete','Falta el número de PL':'PL number missing','Falta el destino':'Destination missing','Falta el PO':'PO missing',
+ 'Peso bruto estimado con las piezas':'Gross weight estimated from the pieces','Sin peso':'No weight','Sin medidas':'No dimensions','líneas exceden la lista':'lines over the list',
+ 'Revisa antes de enviar':'Check before sending','Faltan datos':'Missing data','¿Generar de todos modos?':'Generate anyway?','Medidas y peso':'Dimensions and weight','Camión':'Truck','ETA Guyana':'ETA Guyana','Faltan':'Left','Excede la lista por':'Over the list by','En la lista':'On the list','Enviar a revisión':'Send for review','Datos del PL':'PL details',
+ 'Para quitar la línea usa ✕.':'Use ✕ to remove the line.','Abrir PL recibido':'Open received PL','Ese archivo no es un PL de Despacho.':'That file is not a Despacho PL.',
+ 'Ya tienes este PL. ¿Reemplazarlo por el recibido? Se pierden los cambios que le hiciste aquí.':'You already have this PL. Replace it with the received one? Your changes here will be lost.',
+ 'PL recibido':'PL received','PL listo para enviar':'PL ready to send','Compartir o guardar':'Share or save','Abrir':'Open','Archivo listo':'File ready','paleta':'pallet','Archivo':'File','Reemplazada':'Replaced','Cargada':'Loaded',
 };
 let lang=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q)return q==='en'?'en':'es';return localStorage.getItem('lang')==='en'?'en':'es'}catch(e){return 'es'}})();
 const t=s=>lang==='en'&&EN[s]!=null?EN[s]:s;
@@ -142,14 +150,19 @@ async function parseList(book,file){
   return {list:{key:up(project),project,name,file,headers:(headers||[]).map(x=>x.h),hk:(headers||[]).map(x=>x.k),lines},IMG};}
 $('file').onchange=async e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; const done=[], bad=[];
   for(const f of fs){ try{ const r=await parseList(await readXlsx(await f.arrayBuffer()),f.name); if(!r){ bad.push(f.name); continue; }
-      const k=r.list.key, was=!!LISTS[k]; LISTS[k]=r.list; IMGS[k]=r.IMG; await IDB.put('imgs:'+k,[...r.IMG.entries()]); relink(k); done.push(`${r.list.project} (${t(was?'Reemplazada':'Cargada')})`); CUR.key=k;
+      const k=r.list.key, was=!!LISTS[k], prev=LISTS[k]||null; LISTS[k]=r.list; IMGS[k]=r.IMG; await IDB.put('imgs:'+k,[...r.IMG.entries()]); relink(k,prev); done.push(`${r.list.project} (${t(was?'Reemplazada':'Cargada')})`); CUR.key=k;
     }catch(err){ console.error(err); bad.push(f.name+': '+(err.message||err)); } }
   saveLists(); saveCur(); render();
   if(bad.length) show('bad',t('No se encontró una lista de troquelados en')+': '+bad.join(' · ')+(done.length?' — '+t('Listas cargadas')+': '+done.join(', '):''));
   else show('ok',t('Listas cargadas')+': '+done.join(', ')); $('gun').focus(); };
 // al recargar una lista, los escaneos de ese proyecto se vuelven a ubicar en sus líneas
-function relink(k){ S.forEach(s=>{ if(s.key!==k||s.status==='man'||s.status==='dup') return; s.li=-1; });
-  S.forEach(s=>{ if(s.key!==k||s.status==='man'||s.status==='dup') return; const li=find(k,parse(s.code)); s.li=li; s.status=li<0?'bad':(shipped(k,li)>=LISTS[k].lines[li].qty?'warn':'ok'); }); saveS(); }
+// las piezas agregadas a mano (sin QR) se ubican por su línea en la lista anterior: troquel, marca y unidad
+function relink(k,prev){ const ls=LISTS[k], skip=s=>s.key!==k||s.status==='man'||s.status==='dup';
+  const byHand=s=>{ const l=prev&&s.li>=0?prev.lines[s.li]:null; if(!l) return -1; const id=lineId(l); let i=ls.lines.findIndex(x=>lineId(x)===id);
+    if(i<0) i=ls.lines.findIndex(x=>x.st===l.st&&x.mk===l.mk&&up(x.unit)===up(l.unit)); if(i<0) i=ls.lines.findIndex(x=>x.st===l.st&&x.mk===l.mk); return i; };
+  const want=new Map(); S.forEach(s=>{ if(!skip(s)&&!s.code) want.set(s.id,byHand(s)); });
+  S.forEach(s=>{ if(!skip(s)) s.li=-1; });
+  S.forEach(s=>{ if(skip(s)) return; const li=s.code?find(k,parse(s.code)):want.get(s.id); s.li=li; s.status=li<0?'bad':(shipped(k,li)-nOf(s)>=ls.lines[li].qty?'warn':'ok'); }); saveS(); }
 const hv=(l,k,list)=>{ list=list||L(); if(!l) return ''; if(l.v&&k in l.v) return l.v[k]; if(list&&list.headers){ const h=list.headers.find(x=>kind(x)===k); if(h&&l.v&&h in l.v) return l.v[h]; } return ''; };
 
 /* ---------- escanear ---------- */
@@ -176,8 +189,11 @@ const palLocked=id=>{ const x=plOfPal(id); return !!x&&x.state==='closed'; };
 const palScans=id=>S.filter(s=>s.pal===id);
 const palProjs=id=>[...new Set(palScans(id).filter(good).map(s=>s.key))];
 function nextNo(){ let m=0; PALS.forEach(p=>{ const n=parseInt(p.no,10); if(isFinite(n)&&n>m) m=n; }); return String(m+1); }
-function newPal(){ const p={id:uid(),no:nextNo(),type:'Pallet / Skid',L:'',W:'',H:'',gross:'',ts:Date.now()}; PALS.push(p); CUR.pal=p.id; savePals(); saveCur(); render(); return p; }
-function activePal(){ let p=palOf(CUR.pal); if(!p) p=newPal(); return p; }
+function newPal(){ const p={id:uid(),no:nextNo(),type:PALS.length?PALS[PALS.length-1].type:'Pallet / Skid',L:'',W:'',H:'',gross:'',ts:Date.now()}; PALS.push(p); CUR.pal=p.id; savePals(); attachPal(p); saveCur(); render(); return p; }
+function activePal(){ let p=palOf(CUR.pal); if(!p||palLocked(p.id)) p=newPal(); else attachPal(p); return p; }
+const activePL=()=>PLS.find(x=>x.id===CUR.pl&&x.state!=='closed')||null;
+function makePL(){ const x={id:uid(),no:'',date:today(),orig:'LND',dest:'',est:'Ready To Ship',coll:'',tran:'NO BOOKING YET',etd:'',eta:'',po:'',bol:'',book:'',multi:true,key:CUR.key||'',pals:[],state:'open',rev:-1,gen:[],nw:[],sig:'',genAt:0}; PLS.push(x); CUR.pl=x.id; savePLs(); saveCur(); return x; }
+function attachPal(p){ const o=plOfPal(p.id); if(o){ if(o.state!=='closed'&&CUR.pl!==o.id){ CUR.pl=o.id; saveCur(); } return; } const x=activePL()||makePL(); x.pals.push(p.id); savePLs(); saveCur(); }
 // revisa si la pieza puede ir en la paleta (PL cerrado o PL de un solo proyecto)
 function palBlock(pal,key){ if(palLocked(pal.id)) return t('Esta paleta está en un PL cerrado. Elige o crea otra paleta.');
   const x=plOfPal(pal.id); if(x&&!x.multi&&x.key&&key&&x.key!==key) return `${t('Este PL es de un solo proyecto')} (${projName(x.key)}) ${t('y la pieza es de')} ${projName(key)}.`; return ''; }
@@ -186,9 +202,9 @@ let lastCode='',lastAt=0;
 function scan(code,fromCam){
   code=String(code||'').trim(); if(!code) return null; const now=Date.now();
   if(fromCam&&code===lastCode&&now-lastAt<2500) return null; lastCode=code; lastAt=now;
-  const p=parse(code), k=listFor(p.proj), pal=activePal();
+  const p=parse(code), k=listFor(p.proj);
   if(!k){ const txt=p.proj?`${t('Esta pieza es del proyecto')} ${p.proj}: ${t('carga su lista de troquelados')}.`:t('Carga primero la lista de troquelados.'); show('bad',txt,code); feedback('bad'); return {cls:'bad',txt}; }
-  const blk=palBlock(pal,k); if(blk){ show('bad',blk,code); feedback('bad'); return {cls:'bad',txt:blk}; }
+  const pal=activePal(); const blk=palBlock(pal,k); if(blk){ show('bad',blk,code); feedback('bad'); return {cls:'bad',txt:blk}; }
   if(k!==CUR.key){ CUR.key=k; saveCur(); }
   const pk=pieceKey(k,p);
   if(pk){ const prev=S.find(s=>s.status!=='dup'&&good(s)&&s.key===k&&s.code&&pieceKey(k,parse(s.code))===pk);
@@ -211,14 +227,28 @@ $('tb').onclick=e=>{ const b=e.target.closest('[data-del]'); if(!b) return; cons
 $('tb').onchange=e=>{ const x=e.target.closest('[data-nq]'); if(!x) return; const s=S.find(s=>s.id===x.dataset.nq); if(!s||palLocked(s.pal)) return; const v=parseFloat(x.value); if(isFinite(v)&&v>0){ s.n=v; saveS(); render(); } };
 
 /* ---------- paleta actual ---------- */
-const TYPES=['Pallet / Skid','Box','Crate','Bundle','Loose'], TYPES_ES={'Pallet / Skid':'Paleta / Skid','Box':'Caja','Crate':'Huacal','Bundle':'Atado','Loose':'Suelto'};
+const TYPES=['Pallet / Skid','Truck','Box','Crate','Bundle','Loose'], TYPES_ES={'Pallet / Skid':'Paleta / Skid','Box':'Caja','Crate':'Huacal','Bundle':'Atado','Loose':'Suelto','Truck':'Camión'};
 function fillTypes(){ $('pType').innerHTML=TYPES.map(x=>`<option value="${esc(x)}">${esc(lang==='en'?x:TYPES_ES[x]+' ('+x+')')}</option>`).join(''); }
 $('palSel').onchange=e=>{ CUR.pal=e.target.value; saveCur(); render(); };
 $('palNew').onclick=()=>{ newPal(); $('pNo').focus(); };
-[['pNo','no'],['pType','type'],['pGross','gross'],['pL','L'],['pW','W'],['pH','H']].forEach(([id,f])=>{ $(id).addEventListener(id==='pType'?'change':'input',e=>{ const p=palOf(CUR.pal); if(!p||palLocked(p.id)) return; p[f]=e.target.value; savePals(); renderPalInfo(); renderPalSel(); clearTimeout(rpT); rpT=setTimeout(()=>{ renderPals(); renderPLs(); },600); }); });
+[['pNo','no'],['pType','type'],['pGross','gross'],['pL','L'],['pW','W'],['pH','H']].forEach(([id,f])=>{ $(id).addEventListener(id==='pType'?'change':'input',e=>{ const p=palOf(CUR.pal); if(!p||palLocked(p.id)) return; p[f]=e.target.value; savePals(); renderPalInfo(); renderPalSel(); clearTimeout(rpT); rpT=setTimeout(()=>{ renderLive(); renderPals(); renderPLs(); },600); }); });
 let rpT=0;
 const num=v=>{ const x=parseFloat(v); return isFinite(x)?x:0; };
 const cbm=p=>Math.round(num(p.L)*num(p.W)*num(p.H)*0.000016387064*100)/100;
+const grossOf=p=>num(p.gross)>0?num(p.gross):Math.round(palTot(p.id).w);   // peso bruto: el escrito, si no la suma de las piezas
+const grossEst=p=>!(num(p.gross)>0)&&palTot(p.id).w>0;
+const noDims=p=>!(num(p.L)||num(p.W)||num(p.H));
+const typeTxt=(p,E)=>p.type==='Truck'?(E?'Loose Load':'Carga Suelta'):p.type==='Loose'?(E?'Loose':'Suelto'):(p.type||'');
+const dimTxt=(p,E)=>noDims(p)?(E?'No dimensions':'Sin dimensiones'):`${num(p.L)} × ${num(p.W)} × ${num(p.H)} in`;
+const bultoTxt=(p,E)=>{ const lb=grossOf(p); return `${palLabel(p)} · ${typeTxt(p,E)} · ${dimTxt(p,E)} · CBM ${cbm(p).toFixed(2)} m³ · ${E?'Gross Weight':'Peso Bruto'} ${fmtUS(lb)} lb / ${fmtUS(Math.round(lb*0.4536))} kg`; };
+// «PL_GY001_0688» → «PL0688»: así se arma la descripción de cada línea (marca_perfil_PL####), igual que en el Tracker
+const plTag=x=>{ const m=/(\d{3,})\s*$/.exec(String(x.no||'')); return m?'PL'+m[1]:String(x.no||''); };
+function lineCols(x,o){
+  if(o.man) return {mat:o.s.man.mat||'',desc:o.s.man.desc,proj:o.s.man.proj||projName(o.key),po:x.po||'',heat:'',unit:o.s.man.unit||'EA'};
+  const l=o.l, ls=o.ls, mk=String(hv(l,'mark',ls)||l.mk), st=String(hv(l,'stamp',ls)||l.st), pf=String(hv(l,'desc',ls)||''), tag=plTag(x);
+  return {mat:mk,desc:[mk,pf].filter(Boolean).join('_')+(tag?'_'+tag:''),proj:ls.project,po:x.po?`${x.po} / ${ls.project}`:'',heat:st,unit:'EA'}; }
+// en el PL impreso las líneas van en el orden de la lista, no en el de escaneo
+const palLinesSorted=id=>palLines(id).map((o,i)=>[o,o.man?1e9+i:keys().indexOf(o.key)*1e6+Math.min(...grpIdx(o))]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
 const palLabel=p=>(String(p.type||'').split(/[ /]/)[0]||'Pallet').toUpperCase()+' #'+(p.no||'—');
 function palTot(id){ let n=0,w=0,a=0,lines=new Set(); palScans(id).filter(good).forEach(s=>{ const q=nOf(s); n+=q;
     if(s.status==='man'){ w+=num(s.man.wt)*q; lines.add(s.id); } else { const l=LISTS[s.key]&&LISTS[s.key].lines[s.li]; if(l){ w+=l.wt*q; a+=l.sa*q; } lines.add(s.key+'|'+s.li); } });
@@ -320,7 +350,7 @@ $('projs').onclick=e=>{ const x=e.target.closest('[data-rm]'); if(x){ const k=x.
 function render(){
   if(!$('tb')) return;
   renderProjs(); const has=keys().length>0||S.length>0||PALS.length>0;
-  $('work').hidden=!has; if(!has) return;
+  $('work').hidden=!has; if(!has){ $('live').innerHTML=''; return; }
   if(CUR.key&&!LISTS[CUR.key]) CUR.key=keys()[0]||'';
   const ls=L();
   $('title').textContent=ls?[ls.project,ls.name].filter(Boolean).join(' · '):t('Despacho de piezas');
@@ -328,7 +358,7 @@ function render(){
   const st=projStats(CUR.key);
   $('curProj').textContent=ls?`${t('Proyecto actual')}: ${ls.project} · ${ls.file||''}`:'';
   $('sN').textContent=fmt(st.n); $('sF').textContent=fmt(st.f); $('sL').textContent=ls?`${st.done} / ${ls.lines.length}`:'0 / 0'; $('sW').textContent=fmt(st.w);
-  renderPend(); renderScans(); renderPals(); renderPLs(); }
+  renderLive(); renderPend(); renderScans(); renderPals(); renderPLs(); }
 function renderPend(){ const ls=L(); $('pendSum').textContent=`${t('Pendientes por escanear')}${ls?' · '+ls.project:''} (${fmt(projStats(CUR.key).f)})`;
   if(!ls){ $('pend').innerHTML=''; return; } const q=$('pendQ').value.trim().toUpperCase(), st=projStats(ls.key), out=[]; let last='';
   for(let i=0;i<ls.lines.length&&out.length<500;i++){ const l=ls.lines[i], f=l.qty-st.sh[i]; if(f<=0||!match(l,ls,q)) continue;
@@ -366,10 +396,9 @@ $('pals').onclick=async e=>{
 /* ---------- Packing List ---------- */
 const today=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
 const usDate=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||'')); return m?`${m[2]}/${m[3]}/${m[1]}`:(s||''); };
-$('plNew').onclick=()=>{ const x={id:uid(),no:'',date:today(),orig:'LND',dest:'',est:'Ready To Ship',coll:'',tran:'',etd:'',eta:'',po:'',bol:'',book:'',multi:true,key:CUR.key||'',pals:[],state:'open',rev:-1,gen:[],nw:[],sig:'',genAt:0};
-  PLS.push(x); savePLs(); openPL=x.id; renderPLs(); setTimeout(()=>{ const el=document.querySelector(`[data-plid="${x.id}"] [data-f="no"]`); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } },50); };
+$('plNew').onclick=()=>{ const x=makePL(); newPal(); openPL=x.id; renderPLs(); setTimeout(()=>{ const el=document.querySelector('#live [data-lf="no"]'); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } },50); };
 let openPL='';
-const F=[['no','No. de PL','text'],['date','Fecha del PL','date'],['orig','Origen','text'],['dest','Destino','text'],['est','Estatus','text'],['coll','Collection date','date'],['tran','Tránsito','text'],['etd','ETD','date'],['eta','ETA','date'],['po','PO','text'],['bol','BOL','text'],['book','Booking','text']];
+const F=[['no','No. de PL','text'],['date','Fecha del PL','date'],['orig','Origen','text'],['dest','Destino','text'],['est','Estatus','text'],['coll','Collection date','date'],['tran','Tránsito','text'],['etd','ETD','date'],['eta','ETA Guyana','date'],['po','PO','text'],['bol','BOL','text'],['book','Booking','text']];
 const plScans=x=>S.filter(s=>x.pals.includes(s.pal)&&good(s));
 const plProjs=x=>[...new Set(plScans(x).map(s=>s.key))];
 function plCard(x){ const closed=x.state==='closed', dis=closed?' disabled':'', pr=plProjs(x).map(projName);
@@ -396,7 +425,7 @@ function onPL(e){ const box=e.target.closest('[data-plid]'); if(!box) return; co
   const pp=e.target.closest('[data-pp]'); if(pp){ if(x.state==='closed'){ e.preventDefault(); return; } const id=pp.dataset.pp;
     if(pp.checked){ if(!x.multi&&x.key){ const other=palProjs(id).filter(k=>k!==x.key); if(other.length){ e.preventDefault(); pp.checked=false; show('bad',t('La paleta tiene piezas de otro proyecto.')+` (${other.map(projName).join(', ')})`); return; } } if(!x.pals.includes(id)) x.pals.push(id); }
     else x.pals=x.pals.filter(p=>p!==id);
-    savePLs(); openPL=x.id; setTimeout(()=>{ renderPLs(); renderPals(); renderPalSel(); renderPalInfo(); },0); return; }
+    savePLs(); openPL=x.id; setTimeout(()=>{ renderLive(); renderPLs(); renderPals(); renderPalSel(); renderPalInfo(); },0); return; }
   const mu=e.target.closest('[data-multi]'); if(mu&&x.state!=='closed'){ x.multi=mu.dataset.multi==='1'; if(!x.multi&&!x.key) x.key=plProjs(x)[0]||CUR.key; savePLs(); openPL=x.id; renderPLs(); return; }
   if(e.target.closest('[data-gen]')){ genPL(x).catch(err=>{ console.error(err); show('bad',String(err.message||err)); }); return; }
   if(e.target.closest('[data-close]')){ x.state='closed'; savePLs(); openPL=''; render(); return; }
@@ -428,10 +457,11 @@ const RELS0='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationshi
 function wbXml(names,defs){ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${defs?`<definedNames>${defs}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`; }
 const wbRels=n=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${Array.from({length:n},(_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
 let lastUrl=null,lastFile=null;
-async function deliver(z,fn){ const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
+async function deliver(z,fn){ return deliverBlob(await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'}),fn); }
+function deliverBlob(blob,fn){
   if(lastUrl) URL.revokeObjectURL(lastUrl); lastUrl=URL.createObjectURL(blob); lastFile=new File([blob],fn,{type:blob.type});
   const a=document.createElement('a'); a.href=lastUrl; a.download=fn; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);
-  $('dlName').textContent=t('Excel listo')+': '+fn; const o=$('openBtn'); o.href=lastUrl; o.download=fn;
+  $('dlName').textContent=t('Archivo listo')+': '+fn; const o=$('openBtn'); o.href=lastUrl; o.download=fn;
   $('shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]})); $('dlCard').hidden=false; $('dlCard').scrollIntoView({behavior:'smooth',block:'center'}); window.__lastBlob=blob; return fn; }
 $('shareBtn').onclick=async()=>{ if(!lastFile) return; try{ await navigator.share({files:[lastFile],title:lastFile.name}); }catch(e){ if(e&&e.name!=='AbortError') show('bad',String(e.message||e)); } };
 
@@ -505,11 +535,9 @@ const PL_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSh
 async function genPL(x){
   const pals=x.pals.map(palOf).filter(Boolean).filter(p=>palTot(p.id).n>0||num(p.gross)>0);
   if(!pals.length){ show('bad',t('Elige al menos una paleta con piezas.')); return; }
-  // revisión: si cambió algo desde la última vez sube la Rev y se resalta lo nuevo
-  const ids=plScans(x).map(s=>s.id), sig=plSig(x);
-  if(x.state!=='closed'){ if(x.rev<0){ x.rev=0; x.nw=[]; } else if(sig!==x.sig){ x.rev++; x.nw=ids.filter(i=>!x.gen.includes(i)); } x.gen=ids; x.sig=sig; x.genAt=Date.now(); savePLs(); }
+  bumpRev(x);
   const E=lang==='en', W=(es,en)=>E?en:es, SH=E?'PACKAGES':'BULTOS';
-  const NW=new Set(x.nw||[]), pr=plProjs(x).map(projName), plno=x.no||'PL';
+  const pr=plProjs(x).map(projName), plno=x.no||'PL';
   // ---------- hoja BULTOS (dimensiones y peso editables; CBM y kg con fórmula) ----------
   const B=[(E?['PACKAGE','TYPE','LENGTH (in)','WIDTH (in)','HEIGHT (in)','CBM (m³)','GROSS WEIGHT (lb)','GROSS WEIGHT (kg)','LINES','QUANTITY']:['BULTO','TIPO','LARGO (in)','ANCHO (in)','ALTO (in)','CBM (m³)','PESO BRUTO (lb)','PESO BRUTO (kg)','LÍNEAS','CANTIDAD']).map(v=>({v,s:26}))];
   // ---------- hoja PL ----------
@@ -517,28 +545,26 @@ async function genPL(x){
   const put=(r,c,v)=>{ (R[r]=R[r]||[])[c]=v; };
   put(0,0,{v:'PACKING LIST · LND SHIPPING TRACKER',s:1}); put(1,0,{v:plno,s:2}); H[1]=30; if(x.rev>0) put(1,7,{v:'Rev '+x.rev,s:32});
   put(2,0,{v:`${x.orig||'—'} → ${x.dest||'—'} · PL Date ${usDate(x.date)||'—'}`,s:3});
-  const grp=[[0,1],[2,3],[4,5],[6,7]], fields=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
+  const grp=[[0,1],[2,3],[4,5],[6,7]], fields=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA GUYANA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
   let r=4; fields.forEach(fr=>{ fr.forEach(([lab,val],gi)=>{ const [a,b]=grp[gi]; put(r,a,{v:lab,s:4}); put(r+1,a,{v:val||'—',s:5}); for(let c=a+1;c<=b;c++) put(r+1,c,{v:'',s:5}); if(b>a){ M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`,`${colL(a)}${r+2}:${colL(b)}${r+2}`); } }); H[r]=14; H[r+1]=20; r+=2; });
   r++; const kr=r; H[kr]=24; H[kr+1]=28; r+=3;
   put(r,0,{v:W('DETALLE POR BULTO','DETAIL BY PACKAGE'),s:9}); r++;
   const hdrRow=r; (E?['Item','Material','Description','Project','PO','Heat / Serial','Unit','Quantity']:['Item','Material','Descripción','Proyecto','PO','Heat / Serial','Unidad','Cantidad']).forEach((h,c)=>put(r,c,{v:h,s:10})); H[r]=18; r++;
   let item=0; const subRows=[], itemRanges=[]; let totN=0,totL=0,totCbm=0,totLb=0;
-  pals.forEach((p,pi)=>{ const br=pi+2, LN=palLines(p.id), lab=palLabel(p), c=cbm(p), lb=num(p.gross);
+  pals.forEach((p,pi)=>{ const br=pi+2, LN=palLinesSorted(p.id), lab=palLabel(p), c=cbm(p), lb=grossOf(p);
     const pr0=r; R[r]=[]; for(let c2=0;c2<NC;c2++) put(r,c2,{v:'',s:11});
-    const txt=`${lab} · ${p.type||''} · ${num(p.L)} × ${num(p.W)} × ${num(p.H)} in · CBM ${c.toFixed(2)} m³ · ${W('Peso Bruto','Gross Weight')} ${fmtUS(lb)} lb / ${fmtUS(Math.round(lb*0.4536))} kg`;
-    put(r,0,{v:txt,s:11,f:`${SH}!A${br}&" · "&${SH}!B${br}&" · "&${SH}!C${br}&" × "&${SH}!D${br}&" × "&${SH}!E${br}&" in · CBM "&TEXT(${SH}!F${br},"0.00")&" m³ · ${W('Peso Bruto','Gross Weight')} "&TEXT(${SH}!G${br},"#,##0")&" lb / "&TEXT(${SH}!H${br},"#,##0")&" kg"`});
+    const txt=bultoTxt(p,E);
+    put(r,0,{v:txt,s:11,f:`${SH}!A${br}&" · "&${SH}!B${br}&" · "&IF(AND(${SH}!C${br}=0,${SH}!D${br}=0,${SH}!E${br}=0),"${W('Sin dimensiones','No dimensions')}",${SH}!C${br}&" × "&${SH}!D${br}&" × "&${SH}!E${br}&" in")&" · CBM "&TEXT(${SH}!F${br},"0.00")&" m³ · ${W('Peso Bruto','Gross Weight')} "&TEXT(${SH}!G${br},"#,##0")&" lb / "&TEXT(${SH}!H${br},"#,##0")&" kg"`});
     M.push(`A${r+1}:H${r+1}`); H[r]=20; r++;
     const first=r; let n=0;
-    LN.forEach(o=>{ item++; const isNew=o.ids.some(id=>NW.has(id)), sl=isNew?15:12, sc=isNew?16:13, sn=isNew?17:14;
-      let mat,desc,proj,unit;
-      if(o.man){ mat=o.s.man.mat||''; desc=o.s.man.desc; proj=o.s.man.proj||projName(o.key); unit=o.s.man.unit||'EA'; }
-      else { const l=o.l, ls=o.ls; mat=l.st; desc=[l.mk!==l.st?l.mk:'',hv(l,'desc',ls),hv(l,'len',ls)].filter(v=>v!==''&&v!=null).join(' · '); proj=ls.project; unit='EA'; }
-      R[r]=[{v:item,s:sc},{v:mat,s:sl},{v:desc,s:sl},{v:proj,s:sc},{v:'',s:sc},{v:'',s:sc},{v:unit,s:sc},{v:o.q,s:sn}]; n+=o.q; r++; });
+    LN.forEach(o=>{ item++; const isNew=changed(x,p,o), sl=isNew?15:12, sc=isNew?16:13, sn=isNew?17:14;
+      const lc=lineCols(x,o);
+      R[r]=[{v:item,s:sc},{v:lc.mat,s:sl},{v:lc.desc,s:sl},{v:lc.proj,s:sc},{v:lc.po,s:sl},{v:lc.heat,s:sc},{v:lc.unit,s:sc},{v:o.q,s:sn}]; n+=o.q; r++; });
     for(let k=0;k<2;k++){ R[r]=[{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25},{v:'',s:25}]; r++; }   // filas libres para agregar a mano
     const last=r-1; itemRanges.push([first,last]);
     R[r]=[{v:`Subtotal ${lab} · ${LN.length} ${LN.length===1?W('línea','line'):W('líneas','lines')}`,s:18,f:`"Subtotal "&${SH}!A${br}&" · "&${SH}!I${br}&IF(${SH}!I${br}=1," ${W('línea','line')}"," ${W('líneas','lines')}")`},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:'',s:18},{v:n,s:19,f:`${SH}!J${br}`}];
     M.push(`A${r+1}:G${r+1}`); subRows.push(r); r++;
-    B.push([{v:lab,s:27},{v:p.type||'',s:27},{v:num(p.L),s:30},{v:num(p.W),s:30},{v:num(p.H),s:30},{v:c,s:28,f:`ROUND(C${br}*D${br}*E${br}*0.000016387064,2)`},{v:lb,s:30},{v:Math.round(lb*0.4536),s:29,f:`ROUND(G${br}*0.4536,0)`},
+    B.push([{v:lab,s:27},{v:typeTxt(p,E),s:27},{v:num(p.L),s:30},{v:num(p.W),s:30},{v:num(p.H),s:30},{v:c,s:28,f:`ROUND(C${br}*D${br}*E${br}*0.000016387064,2)`},{v:lb,s:30},{v:Math.round(lb*0.4536),s:29,f:`ROUND(G${br}*0.4536,0)`},
       {v:LN.length,s:29,f:`COUNT(PL!H${first+1}:H${last+1})`},{v:n,s:29,f:`SUM(PL!H${first+1}:H${last+1})`}]);
     totN+=n; totL+=LN.length; totCbm+=c; totLb+=lb; });
   const nb=pals.length, bl=nb+1, bt=nb+2;
@@ -551,7 +577,8 @@ async function genPL(x){
     f:`"Total ${plno.replace(/"/g,'""')} · "&COUNTA(${SH}!A2:A${bl})&IF(COUNTA(${SH}!A2:A${bl})=1," ${W('bulto','package')}"," ${W('bultos','packages')}")&" · "&${SH}!I${bt}&" ${W('líneas','lines')} · CBM "&TEXT(${SH}!F${bt},"0.00")&" m³ · ${W('Peso Bruto','Gross Weight')} "&TEXT(${SH}!G${bt},"#,##0")&" lb / "&TEXT(${SH}!H${bt},"#,##0")&" kg"`},
     {v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:'',s:20},{v:totN,s:21,f:`${SH}!J${bt}`}];
   M.push(`A${r+1}:G${r+1}`); H[r]=22; r++;
-  put(r,0,{v:W('CBM y peso bruto se cuentan una sola vez por bulto (kg = lb × 0.4536). Dimensiones y peso bruto se cambian en la hoja BULTOS; las filas amarillas libres sirven para agregar piezas a mano.','CBM and gross weight are counted once per package (kg = lb × 0.4536). Dimensions and gross weight are changed in the PACKAGES sheet; the blank yellow rows are for adding pieces by hand.')+(x.rev>0&&NW.size?W(` Rev ${x.rev}: en amarillo lo agregado desde la versión anterior.`,` Rev ${x.rev}: added since the previous version in yellow.`):''),s:22}); M.push(`A${r+1}:H${r+1}`); H[r]=26; r+=3;
+  const est=pals.filter(grossEst).map(palLabel), estTxt=est.length?W(` Peso bruto estimado con el peso de las piezas de la lista (sin calzas ni embalaje) en: ${est.join(', ')}. Cámbialo en la hoja BULTOS si tienes el peso real.`,` Gross weight estimated from the list piece weights (no dunnage or packaging) for: ${est.join(', ')}. Change it in the PACKAGES sheet if you have the real weight.`):'';
+  put(r,0,{v:W('CBM y peso bruto se cuentan una sola vez por bulto (kg = lb × 0.4536). Dimensiones y peso bruto se cambian en la hoja BULTOS; las filas amarillas libres sirven para agregar piezas a mano.','CBM and gross weight are counted once per package (kg = lb × 0.4536). Dimensions and gross weight are changed in the PACKAGES sheet; the blank yellow rows are for adding pieces by hand.')+(x.rev>0?W(` Rev ${x.rev}: en amarillo lo agregado o con cantidad cambiada desde la versión anterior.`,` Rev ${x.rev}: added or changed in quantity since the previous version, in yellow.`):'')+estTxt,s:22}); M.push(`A${r+1}:H${r+1}`); H[r]=est.length?54:26; r+=3;
   [[0,1,W('Preparado por','Prepared by')],[3,4,W('Revisado por','Reviewed by')],[6,7,W('Recibido por','Received by')]].forEach(([a,b,lab])=>{ put(r,a,{v:lab,s:23}); for(let c=a+1;c<=b;c++) put(r,c,{v:'',s:23}); M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`); }); r+=2;
   put(r,0,{v:'LND | CONFIDENTIAL',s:4}); const now=new Date(); put(r,7,{v:`${W('Generado','Generated')} ${now.toLocaleDateString('en-US')} ${now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`,s:24});
   for(let i=0;i<R.length;i++) if(!R[i]) R[i]=[];
@@ -559,10 +586,10 @@ async function genPL(x){
   z.file('[Content_Types].xml',CT(2)); z.file('_rels/.rels',RELS0);
   z.file('xl/workbook.xml',wbXml(['PL',SH],`<definedName name="_xlnm.Print_Titles" localSheetId="0">PL!$${hdrRow+1}:$${hdrRow+1}</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">PL!$A$1:$H$${R.length}</definedName>`));
   z.file('xl/_rels/workbook.xml.rels',wbRels(2)); z.file('xl/styles.xml',PL_STYLES);
-  z.file('xl/worksheets/sheet1.xml',sheetXml(R,{cols:[7,14,44,14,16,13,8,15],heights:H,merge:M,portrait:true,margins:0.4}));
+  z.file('xl/worksheets/sheet1.xml',sheetXml(R,{cols:[6,24,46,11,22,11,7,12],heights:H,merge:M,portrait:true,margins:0.4}));
   z.file('xl/worksheets/sheet2.xml',sheetXml(B,{cols:[16,16,11,11,11,11,15,15,10,12],heights:{0:30},freeze:1}));
   const fn=`${plno.replace(/[^\w.-]+/g,'_')}${x.rev>0?'_Rev'+x.rev:''}.xlsx`;
-  await deliver(z,fn); render(); return fn; }
+  await deliver(z,fn); renderPLs(); renderLive(); return fn; }
 const fmtUS=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
 
 /* ---------- Excel de despacho del proyecto (registro de escaneos + resumen) ---------- */
@@ -620,7 +647,191 @@ async function download(){
   const pad=n=>String(n).padStart(2,'0'), fn=`${(ls.project||'Proyecto').replace(/[^\w.-]+/g,'_')}_${t('DESPACHO')}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
   return deliver(z,fn); }
 $('xlsBtn').onclick=()=>download().catch(e=>show('bad',String(e.message||e)));
-window.__desp={scan,download,genPL,get LISTS(){return LISTS},get S(){return S},get PALS(){return PALS},get PLS(){return PLS},parseList,readXlsx};
+window.__desp={scan,download,genPL,genPDF,get LISTS(){return LISTS},get S(){return S},get PALS(){return PALS},get PLS(){return PLS},parseList,readXlsx};
+
+/* ---------- PL en vivo ---------- */
+// una línea del PL junta las líneas de la lista con el mismo troquel, marca y unidad
+const grpIdx=o=>{ const out=[]; o.ls.lines.forEach((l,i)=>{ if(l.st===o.l.st&&l.mk===o.l.mk&&l.unit===o.l.unit) out.push(i); }); return out; };
+const lineKey=(p,o)=>o.man?o.s.id:[p.id,o.key,o.l.st,o.l.mk,o.l.unit].join('|');
+const plSnap=x=>{ const m={}; x.pals.map(palOf).filter(Boolean).forEach(p=>palLines(p.id).forEach(o=>{ m[lineKey(p,o)]=o.q; })); return m; };
+// si cambió algo desde la última versión sube la Rev; base = cantidades de la versión anterior
+function bumpRev(x){ if(x.state==='closed') return; const sig=plSig(x);
+  if(x.rev<0){ x.rev=0; x.base=null; } else if(sig!==x.sig){ x.rev++; x.base=x.snap||{}; }
+  x.snap=plSnap(x); x.sig=sig; x.genAt=Date.now(); savePLs(); }
+const changed=(x,p,o)=>x.rev>0&&!!x.base&&x.base[lineKey(p,o)]!==o.q;
+
+function setQty(pal,o,v){
+  if(palLocked(pal.id)) return;
+  if(o.man){ o.s.n=v; saveS(); return; }
+  let d=v-o.q; const idx=grpIdx(o), k=o.key;
+  if(d>0){
+    const add=(li,n,status)=>{ const r=S.find(s=>s.hand&&s.pal===pal.id&&s.key===k&&s.li===li&&s.status===status&&!s.code); if(r) r.n=nOf(r)+n; else S.push({id:uid(),ts:Date.now(),key:k,code:'',li,status,pal:pal.id,n,hand:true}); };
+    for(const li of idx){ const rem=o.ls.lines[li].qty-shipped(k,li); if(rem>0&&d>0){ const n=Math.min(rem,d); add(li,n,'ok'); d-=n; } }
+    if(d>0) add(idx[idx.length-1],d,'warn');   // por encima de la lista: se permite, queda marcado
+  } else if(d<0){
+    let q=-d;
+    for(let i=S.length-1;i>=0&&q>0;i--){ const s=S[i]; if(s.pal!==pal.id||s.key!==k||!good(s)||s.status==='man'||!idx.includes(s.li)) continue;
+      if(nOf(s)<=q){ q-=nOf(s); S.splice(i,1); } else { s.n=nOf(s)-q; q=0; } } }
+  saveS(); }
+
+const fmtQ=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+let lvRows=[], lvDown=false, lvPend=false, lvRm={k:'',at:0};
+const lvOpen={};   // paletas abiertas o cerradas a mano; si no, solo la actual está abierta
+const isOpen=id=>lvOpen[id]??id===CUR.pal;
+document.addEventListener('pointerdown',()=>{ lvDown=true; },true);
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{ lvDown=false; if(lvPend){ lvPend=false; setTimeout(render,0); } },true));
+// si el cambio llega al tocar otro botón, se redibuja después del toque para no perderlo
+function lvRefresh(){ if(lvDown) lvPend=true; else render(); }
+
+function renderLive(){
+  const box=$('live'); if(!box) return;
+  const open=PLS.filter(x=>x.state!=='closed'); let x=activePL();
+  if(!x){ const o=plOfPal(CUR.pal); if(o&&o.state!=='closed'){ x=o; CUR.pl=o.id; saveCur(); } }
+  const head=`<p class="eyebrow">${esc(t('PL en vivo'))}</p>`;
+  if(!x){ lvRows=[]; box.innerHTML=head+`<p class="mut" style="margin:6px 0 0">${esc(t('Escanea una pieza y el PL se arma aquí.'))}</p>`; return; }
+  const fa=document.activeElement, keep=fa&&box.contains(fa)&&fa.dataset.lf?{f:fa.dataset.lf,a:fa.selectionStart}:null;
+  const pals=x.pals.map(palOf).filter(Boolean); lvRows=[];
+  let tn=0,tw=0,tc=0,nb=0, body='';
+  pals.forEach(p=>{ const LN=palLines(p.id), T=palTot(p.id); if(T.n){ nb++; } tn+=T.n; tw+=grossOf(p); tc+=cbm(p);
+    const opened=isOpen(p.id), when=o=>Math.max(0,...palScans(p.id).filter(s=>o.ids.includes(s.id)).map(s=>s.ts));
+    body+=`<div class="lvh"><button type="button" class="lvt" data-tg="${p.id}" aria-expanded="${opened}">${opened?'▾':'▸'} ${esc(palLabel(p))} · ${fmt(T.n)} ${esc(t('piezas'))} · ${fmt(grossOf(p))} lb${grossEst(p)?' est.':''}</button><button class="btn" type="button" data-dim="${p.id}">${esc(t('Medidas y peso'))}</button></div>`;
+    // lo último escaneado o agregado, arriba
+    if(opened) LN.map(o=>[o,when(o)]).sort((a,b)=>b[1]-a[1]).map(a=>a[0]).forEach(o=>{ const i=lvRows.length; let title,sub,note='',over=false,all=null;
+      if(o.man){ title=o.s.man.mat||o.s.man.desc; sub=[o.s.man.mat?o.s.man.desc:'',o.s.man.proj,o.s.man.unit,t('Manual')].filter(Boolean).join(' · '); }
+      else { const idx=grpIdx(o), tot=idx.reduce((a,li)=>a+o.ls.lines[li].qty,0), sh=idx.reduce((a,li)=>a+shipped(o.key,li),0), rem=tot-sh;
+        title=o.l.st; sub=[o.l.mk!==o.l.st?o.l.mk:'',hv(o.l,'desc',o.ls),hv(o.l,'len',o.ls),o.ls.project].filter(v=>v!==''&&v!=null).join(' · ');
+        over=rem<0; note=over?`${t('Excede la lista por')} ${fmtQ(-rem)}`:rem===0?`${t('Completa')} (${fmtQ(tot)})`:`${t('Faltan')} ${fmtQ(rem)} ${t('de')} ${fmtQ(tot)}`;
+        if(rem>0) all=o.q+rem; }
+      lvRows.push({p,o,all});
+      body+=`<div class="lvl${over?' over':''}"><div class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small>${note?`<small class="${over?'st-warn':rem0(note)}">${esc(note)}</small>`:''}</div>
+        <div class="qt"><button class="btn" type="button" data-step="-1" data-i="${i}" aria-label="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" data-qi="${i}" value="${o.q}" aria-label="${esc(t('Cantidad'))}"><button class="btn" type="button" data-step="1" data-i="${i}" aria-label="+1">+</button>${all!=null?`<button class="btn" type="button" data-all="${i}">${esc(t('Todas'))}</button>`:''}<button class="btn" type="button" data-rmq="${i}" aria-label="${esc(t('Quitar'))}" style="color:var(--bad)">✕</button></div></div>`; }); });
+  const sel=open.length>1?`<select data-lf="sel" style="margin-bottom:8px">${open.map(y=>`<option value="${y.id}"${y.id===x.id?' selected':''}>${esc(y.no||'PL')} · ${esc(y.dest||'—')} · ${esc(usDate(y.date))}</option>`).join('')}</select>`:'';
+  box.innerHTML=head+sel+`<div class="g3"><label class="f"><span>${esc(t('No. de PL'))}</span><input type="text" data-lf="no" value="${esc(x.no)}" autocomplete="off"></label><label class="f"><span>${esc(t('Destino'))}</span><input type="text" data-lf="dest" value="${esc(x.dest)}" autocomplete="off"></label><label class="f"><span>PO</span><input type="text" data-lf="po" value="${esc(x.po)}" autocomplete="off"></label></div>
+    <div class="stats" style="margin-top:10px"><div class="stat"><b>${fmt(nb)}</b><span>${esc(t('Bultos'))}</span></div><div class="stat"><b>${fmtQ(tn)}</b><span>${esc(t('piezas'))}</span></div><div class="stat"><b>${fmt(tw)}</b><span>lb</span></div><div class="stat"><b>${fmt(tc,2)}</b><span>CBM m³</span></div></div>
+    ${body}
+    ${issuesBox(x)}
+    <div class="row" style="margin-top:12px"><button class="btn pri big" type="button" data-act="send">${esc(t('Enviar a revisión'))}</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn big" type="button" data-act="xlsx">Excel</button><button class="btn big" type="button" data-act="pdf">PDF</button><button class="btn big" type="button" data-act="data">${esc(t('Datos del PL'))}</button></div>`;
+  if(keep){ const el=box.querySelector(`[data-lf="${keep.f}"]`); if(el){ el.focus(); try{ el.setSelectionRange(keep.a,keep.a); }catch(e){} } } }
+function plIssues(x){ const out=[], pals=x.pals.map(palOf).filter(Boolean).filter(p=>palTot(p.id).n>0), H=t=>out.push({h:1,t}), S=t=>out.push({h:0,t});
+  if(!String(x.no||'').trim()) H(t('Falta el número de PL'));
+  if(!String(x.dest||'').trim()) H(t('Falta el destino'));
+  if(!String(x.po||'').trim()) H(t('Falta el PO'));
+  const nw=pals.filter(p=>!(grossOf(p)>0)).map(palLabel); if(nw.length) H(t('Sin peso')+': '+nw.join(', '));
+  const nd=pals.filter(p=>p.type!=='Truck'&&p.type!=='Loose'&&noDims(p)).map(palLabel); if(nd.length) H(t('Sin medidas')+': '+nd.join(', '));
+  const es=pals.filter(grossEst).map(palLabel); if(es.length) S(t('Peso bruto estimado con las piezas')+': '+es.join(', '));
+  let over=0; pals.forEach(p=>palLines(p.id).forEach(o=>{ if(o.man) return; const idx=grpIdx(o); if(idx.reduce((a,li)=>a+shipped(o.key,li),0)>idx.reduce((a,li)=>a+o.ls.lines[li].qty,0)) over++; }));
+  if(over) S(`${over} ${t('líneas exceden la lista')}`);
+  return out; }
+const issuesBox=x=>{ const L=plIssues(x); return L.length?`<div class="lvw"><b>${esc(t('Revisa antes de enviar'))}</b>${L.map(i=>`<div class="${i.h?'st-warn':'mut'}">${i.h?'⚠':'•'} ${esc(i.t)}</div>`).join('')}</div>`:''; };
+const okToGo=x=>{ const h=plIssues(x).filter(i=>i.h); return !h.length||confirm(t('Faltan datos')+':\n- '+h.map(i=>i.t).join('\n- ')+'\n\n'+t('¿Generar de todos modos?')); };
+const rem0=n=>n.startsWith(t('Completa'))?'st-ok':'';
+
+$('live').addEventListener('input',e=>{ const f=e.target.dataset.lf, x=activePL(); if(!x||(f!=='no'&&f!=='dest'&&f!=='po')) return; x[f]=e.target.value; savePLs(); clearTimeout(rpT); rpT=setTimeout(()=>{ renderPLs(); renderPalSel(); renderLive(); },900); });
+$('live').addEventListener('change',e=>{
+  if(e.target.dataset.lf==='sel'){ CUR.pl=e.target.value; const x=activePL(), last=x.pals.filter(id=>palOf(id)).pop(); CUR.pal=last||''; saveCur(); if(!last) newPal(); else render(); return; }
+  const i=e.target.dataset.qi; if(i==null) return; const r=lvRows[+i], v=parseFloat(e.target.value);
+  if(!(v>0)){ e.target.value=r.o.q; show('warn',t('Para quitar la línea usa ✕.')); return; }
+  setQty(r.p,r.o,v); lvRows=[]; lvRefresh(); });
+$('live').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.dataset.qi!=null) e.target.blur(); });
+$('live').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  if(d.step){ const r=lvRows[+d.i]; if(!r) return; const v=r.o.q+ +d.step; if(v>0){ setQty(r.p,r.o,v); render(); } else show('warn',t('Para quitar la línea usa ✕.')); return; }
+  if(d.all!=null){ const r=lvRows[+d.all]; if(r){ setQty(r.p,r.o,r.all); render(); } return; }
+  if(d.rmq!=null){ const r=lvRows[+d.rmq]; if(!r) return; const k=lineKey(r.p,r.o);
+    if(lvRm.k!==k||Date.now()-lvRm.at>3000){ lvRm={k,at:Date.now()}; b.textContent=t('Quitar')+'?'; show('warn',t('Tocar otra vez para quitar')+': '+(r.o.man?r.o.s.man.desc:r.o.l.st)); return; }
+    const ids=new Set(r.o.ids); S=S.filter(s=>!ids.has(s.id)); saveS(); lvRm={k:'',at:0}; $('msg').className=''; render(); return; }
+  if(d.tg){ lvOpen[d.tg]=!isOpen(d.tg); render(); return; }
+  if(d.dim){ lvOpen[d.dim]=true; CUR.pal=d.dim; saveCur(); render(); $('palCard').scrollIntoView({behavior:'smooth'}); $('pGross').focus({preventScroll:true}); return; }
+  const x=activePL(); if(!x) return;
+  if(d.act==='send') sendPL(x);
+  else if(d.act==='xlsx'){ if(okToGo(x)) genPL(x).catch(err=>{ console.error(err); show('bad',String(err.message||err)); }); }
+  else if(d.act==='pdf'){ if(okToGo(x)) genPDF(x); }
+  else if(d.act==='data'){ openPL=x.id; renderPLs(); const el=document.querySelector(`[data-plid="${x.id}"]`); if(el) el.scrollIntoView({behavior:'smooth'}); } });
+
+/* ---------- enviar a revisión / abrir PL recibido ---------- */
+const fileSafe=s=>String(s||'PL').replace(/[^\w.-]+/g,'_');
+async function sendPL(x){
+  const pals=x.pals.map(palOf).filter(Boolean), ids=new Set(pals.map(p=>p.id)), scans=S.filter(s=>ids.has(s.pal)&&good(s));
+  if(!scans.length){ show('bad',t('Elige al menos una paleta con piezas.')); return; }
+  const lists={}; scans.forEach(s=>{ if(LISTS[s.key]) lists[s.key]=LISTS[s.key]; });
+  const json=JSON.stringify({app:'despacho-pl',v:1,sentAt:Date.now(),pl:x,pals,scans,lists});
+  // .txt porque es lo que Android y iPhone dejan compartir
+  const fn=`PL_${fileSafe(x.no)}_revision.txt`, file=new File([json],fn,{type:'text/plain'}); window.__lastSend=json;
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:fn}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  deliverBlob(file,fn); show('ok',t('PL listo para enviar')+': '+fn); }
+const lineId=l=>[l.sheet,l.unit,l.st,l.mk,l.pi,l.pn].join('|');
+function importPL(d){
+  if(!d||d.app!=='despacho-pl'||!d.pl||!Array.isArray(d.pals)||!Array.isArray(d.scans)) throw new Error(t('Ese archivo no es un PL de Despacho.'));
+  const old=PLS.find(y=>y.id===d.pl.id);
+  if(old&&!confirm(t('Ya tienes este PL. ¿Reemplazarlo por el recibido? Se pierden los cambios que le hiciste aquí.'))) return false;
+  const drop=new Set([...(old?old.pals:[]),...d.pals.map(p=>p.id)]);
+  S=S.filter(s=>!drop.has(s.pal)); PALS=PALS.filter(p=>!drop.has(p.id)); PLS=PLS.filter(y=>y.id!==d.pl.id);
+  PLS.forEach(y=>{ y.pals=y.pals.filter(id=>!drop.has(id)); });
+  // las listas: si aquí hay otra versión, cada escaneo se ubica en la línea equivalente
+  const moved=(from,to,s)=>{ if(s.li<0||!from.lines[s.li]) return -1; const k=lineId(from.lines[s.li]); return to.lines.findIndex(l=>lineId(l)===k); };
+  Object.entries(d.lists||{}).forEach(([k,list])=>{ const mine=LISTS[k], inc=d.scans.filter(s=>s.key===k&&s.status!=='man');
+    if(!mine){ LISTS[k]=list; return; }
+    if(inc.every(s=>moved(list,mine,s)>=0)){ inc.forEach(s=>{ s.li=moved(list,mine,s); }); return; }
+    S.filter(s=>s.key===k&&s.status!=='man').forEach(s=>{ s.li=moved(mine,list,s); if(s.li<0) s.status='bad'; }); LISTS[k]=list; });
+  const x=Object.assign(d.pl,{state:'open'}); PALS.push(...d.pals); S.push(...d.scans); S.sort((a,b)=>a.ts-b.ts); PLS.push(x);
+  CUR={key:Object.keys(d.lists||{})[0]||CUR.key,pal:x.pals[x.pals.length-1]||'',pl:x.id};
+  saveLists(); saveS(); savePals(); savePLs(); saveCur(); return true; }
+$('plFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ let d; try{ d=JSON.parse(await f.text()); }catch(err){ throw new Error(t('Ese archivo no es un PL de Despacho.')); }
+    if(importPL(d)){ render(); show('ok',t('PL recibido')+': '+(d.pl.no||'PL')); $('live').scrollIntoView({behavior:'smooth'}); } }
+  catch(err){ console.error(err); show('bad',String(err.message||err)); } };
+
+/* ---------- PL en PDF (sin librerías) ---------- */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const CP={'€':128,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151};
+const ansi=s=>[...String(s??'').replace(/³/g,'3').replace(/→/g,'->').replace(/[\r\n\t]+/g,' ')].map(c=>{ const n=c.charCodeAt(0); return CP[c]?String.fromCharCode(CP[c]):n<256?c:'?'; }).join('');
+const tw=(s,sz,b)=>{ let w=0; for(const c of ansi(s)){ const n=c.charCodeAt(0); w+=HW[n-32]||556; } return w*sz/1000*(b?1.06:1); };
+function wrap(s,w,sz,b){ const out=[]; let cur=''; String(s??'').split(' ').forEach(word=>{ const tryS=cur?cur+' '+word:word; if(tw(tryS,sz,b)<=w){ cur=tryS; return; }
+    if(cur) out.push(cur); cur=word; while(tw(cur,sz,b)>w&&cur.length>1){ let n=cur.length-1; while(n>1&&tw(cur.slice(0,n),sz,b)>w) n--; out.push(cur.slice(0,n)); cur=cur.slice(n); } });
+  if(cur) out.push(cur); return out.length?out:['']; }
+function genPDF(x){
+  const pals=x.pals.map(palOf).filter(Boolean).filter(p=>palTot(p.id).n>0||num(p.gross)>0);
+  if(!pals.length){ show('bad',t('Elige al menos una paleta con piezas.')); return; }
+  bumpRev(x);
+  const E=lang==='en', W=(es,en)=>E?en:es, PW=612, PH=792, M=36, CW=PW-2*M;
+  const pages=[]; let c=null, y=0;
+  const col=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
+  const rect=(rx,ry,w,h,fill)=>c.push(`${col(fill)} rg ${rx} ${PH-ry-h} ${w} ${h} re f`);
+  const hline=(ry,color)=>c.push(`${col(color||'#D5DBDF')} RG .6 w ${M} ${PH-ry} m ${M+CW} ${PH-ry} l S`);
+  const text=(tx,ty,s,sz,o={})=>{ if(o.align==='r') tx-=tw(s,sz,o.b); const e=ansi(s).replace(/[\\()]/g,'\\$&'); c.push(`${col(o.color||'#1D2326')} rg BT /${o.b?'F2':'F1'} ${sz} Tf ${tx.toFixed(2)} ${(PH-ty).toFixed(2)} Td (${e}) Tj ET`); };
+  const page=()=>{ c=[]; pages.push(c); y=M; };
+  const cols=[{h:'Item',w:22},{h:'Material',w:104},{h:W('Descripción','Description'),w:150},{h:W('Proyecto','Project'),w:48},{h:'PO',w:88},{h:'Heat/Serial',w:54},{h:W('Unidad','Unit'),w:30},{h:W('Cantidad','Quantity'),w:44,r:1}];
+  const thead=()=>{ rect(M,y,CW,18,'#1D2326'); let cx=M; cols.forEach(k=>{ text(k.r?cx+k.w-4:cx+4,y+12,k.h,8,{b:1,color:'#FFFFFF',align:k.r?'r':''}); cx+=k.w; }); y+=18; };
+  const need=(h,head)=>{ if(y+h>PH-M-20){ page(); if(head) thead(); } };
+  const pr=plProjs(x).map(projName), totLb=pals.reduce((a,p)=>a+grossOf(p),0), totCbm=pals.reduce((a,p)=>a+cbm(p),0), totN=pals.reduce((a,p)=>a+palTot(p.id).n,0), totL=pals.reduce((a,p)=>a+palLines(p.id).length,0);
+  const est=pals.filter(grossEst).map(palLabel);
+  page();
+  text(M,y+8,'LINDSAYCA MANUFACTURING USA · PACKING LIST',9,{b:1,color:'#B5342A'}); if(x.rev>0) text(M+CW,y+8,'Rev '+x.rev,12,{b:1,color:'#B5342A',align:'r'});
+  text(M,y+32,x.no||'PL',20,{b:1}); text(M,y+47,`${x.orig||'—'} → ${x.dest||'—'}`,10,{color:'#5D6A71'}); y+=60;
+  const info=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA GUYANA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
+  info.forEach(row=>{ const w=CW/4, vals=row.map(([,v])=>wrap(v||'—',w-10,9,1)), h=16+11*Math.max(...vals.map(v=>v.length));
+    row.forEach(([lab],i)=>{ text(M+i*w,y+8,lab,7,{color:'#5D6A71'}); vals[i].forEach((ln,j)=>text(M+i*w,y+19+j*11,ln,9,{b:1})); }); y+=h; });
+  y+=4; const kp=[[W('BULTOS','PACKAGES'),fmtUS(pals.length)],[W('LÍNEAS','LINES'),fmtUS(totL)],[W('CANTIDAD','QUANTITY'),fmtUS(totN)],['CBM (M³)',totCbm.toFixed(2)],[W('PESO BRUTO (LB)','GROSS (LB)'),fmtUS(totLb)],[W('PESO BRUTO (KG)','GROSS (KG)'),fmtUS(Math.round(totLb*0.4536))]];
+  kp.forEach(([lab,v],i)=>{ const w=CW/6, bx=M+i*w; rect(bx,y,w-4,36,'#F5F6F7'); text(bx+6,y+12,lab,6.5,{color:'#5D6A71'}); text(bx+6,y+28,v,13,{b:1}); }); y+=48;
+  thead(); let item=0;
+  pals.forEach(p=>{ const head=wrap(bultoTxt(p,E),CW-8,8,1), hh=6+11*head.length;
+    need(hh+18,true); rect(M,y,CW,hh,'#FBEDEB'); head.forEach((ln,j)=>text(M+4,y+11+j*11,ln,8,{b:1,color:'#B5342A'})); y+=hh;
+    palLinesSorted(p.id).forEach(o=>{ item++; const lc=lineCols(x,o);
+      const cells=[String(item),lc.mat,lc.desc,lc.proj,lc.po,lc.heat,lc.unit,Number(o.q).toLocaleString('en-US')].map((v,i)=>wrap(v,cols[i].w-8,8)), h=6+10*Math.max(...cells.map(v=>v.length));
+      need(h,true); if(changed(x,p,o)) rect(M,y,CW,h,'#FFF2CC'); let cx=M; cols.forEach((k,i)=>{ cells[i].forEach((ln,j)=>text(k.r?cx+k.w-4:cx+4,y+11+j*10,ln,8,{align:k.r?'r':''})); cx+=k.w; }); y+=h; hline(y); }); });
+  need(24,true); rect(M,y+2,CW,20,'#1D2326'); text(M+4,y+15,`Total ${x.no||'PL'} · ${pals.length} ${W('bultos','packages')} · ${totL} ${W('líneas','lines')} · CBM ${totCbm.toFixed(2)} m3 · ${W('Peso Bruto','Gross Weight')} ${fmtUS(totLb)} lb / ${fmtUS(Math.round(totLb*0.4536))} kg`,8,{b:1,color:'#FFFFFF'}); text(M+CW-4,y+15,`${fmtUS(totN)} ${W('piezas','pieces')}`,9,{b:1,color:'#FFFFFF',align:'r'}); y+=30;
+  if(x.rev>0){ need(14); text(M,y+8,W(`Rev ${x.rev}: en amarillo lo agregado o con cantidad cambiada desde la versión anterior.`,`Rev ${x.rev}: added or changed in quantity since the previous version, in yellow.`),7.5,{color:'#5D6A71'}); y+=14; }
+  if(est.length){ const ln=wrap(W(`Peso bruto estimado con el peso de las piezas de la lista (sin calzas ni embalaje) en: ${est.join(', ')}.`,`Gross weight estimated from the list piece weights (no dunnage or packaging) for: ${est.join(', ')}.`),CW,7.5); need(ln.length*10+4); ln.forEach((q,j)=>text(M,y+8+j*10,q,7.5,{color:'#5D6A71'})); y+=ln.length*10+4; }
+  need(60); y+=44; [W('Preparado por','Prepared by'),W('Revisado por','Reviewed by'),W('Recibido por','Received by')].forEach((lab,i)=>{ const w=160, bx=M+i*(CW-w)/2; c.push(`${col('#1D2326')} RG .8 w ${bx} ${PH-y} m ${bx+w} ${PH-y} l S`); text(bx+(w-tw(lab,8))/2,y+11,lab,8,{color:'#5D6A71'}); });
+  pages.forEach((pg,i)=>{ c=pg; text(M,PH-20,'LND | CONFIDENTIAL',7,{color:'#5D6A71'}); text(M+CW,PH-20,`${W('Generado','Generated')} ${new Date().toLocaleString('en-US')} · ${i+1} / ${pages.length}`,7,{color:'#5D6A71',align:'r'}); });
+  const objs=['<</Type/Catalog/Pages 2 0 R>>','',`<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>`,`<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>`], kids=[];
+  pages.forEach(pg=>{ const body=pg.join('\n'), n=objs.length+1; kids.push(n+' 0 R'); objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${n+1} 0 R>>`,`<</Length ${body.length}>>\nstream\n${body}\nendstream`); });
+  objs[1]=`<</Type/Pages/Kids[${kids.join(' ')}]/Count ${kids.length}>>`;
+  let out='%PDF-1.4\n'; const off=[]; objs.forEach((o,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+  const u8=new Uint8Array(out.length); for(let i=0;i<out.length;i++) u8[i]=out.charCodeAt(i)&255;
+  const fn=`${fileSafe(x.no)}${x.rev>0?'_Rev'+x.rev:''}.pdf`; deliverBlob(new Blob([u8],{type:'application/pdf'}),fn); renderPLs(); renderLive(); return fn; }
 
 /* ---------- instalar como app ---------- */
 let instEv=null; const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

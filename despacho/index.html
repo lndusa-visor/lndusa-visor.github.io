@@ -100,6 +100,14 @@ details.card[open]>summary::before{content:'▾ '}
 #extra .sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
 td input.nq{width:70px;padding:6px;font:14px var(--mono)}
 .small{font-size:13px}
+.lvh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding:8px 10px;background:var(--bg);font:700 14px var(--body)}
+.lvh .lvt{all:unset;cursor:pointer;flex:1;padding:6px 0}
+.lvl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lvl .tx{flex:1 1 180px;min-width:0;font-size:14px;overflow-wrap:anywhere}.lvl .tx small{display:block;color:var(--mut)}
+.lvl .qt{display:flex;gap:6px;align-items:center;margin-left:auto;max-width:100%}.lvl .qt .btn{min-width:42px;padding:0 8px}
+.lvl .qt input{width:64px;height:44px;text-align:center;font-family:var(--mono)}
+.lvl.over{background:var(--warnb)}
+.lvw{margin-top:12px;padding:10px;border:1px solid var(--warn);background:var(--warnb);font-size:14px}.lvw div{margin-top:4px}
 </style>
 </head>
 <body>
@@ -118,7 +126,8 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
       <input type="file" id="file" accept=".xlsx,.xlsm" multiple hidden>
     </div>
     <p class="mut small" style="margin:10px 0 0" data-t="Puedes elegir varios Excel a la vez (uno por proyecto). Quedan guardados en este teléfono."></p>
-    <div class="chips" id="projs"></div>
+    <div class="row" style="margin-top:10px"><label class="btn big" for="plFile"><span data-t="Abrir PL recibido"></span></label><input type="file" id="plFile" accept=".txt,.json,text/plain" hidden></div>
+      <div class="chips" id="projs"></div>
   </section>
   <section id="work" hidden>
     <div class="card" id="palCard">
@@ -144,6 +153,7 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
       </div>
     </div>
     <div id="msg" role="status" aria-live="polite"></div>
+    <div class="card" id="live"></div>
     <div class="card">
       <p class="eyebrow" id="curProj"></p>
       <div class="stats">
@@ -157,7 +167,7 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
         <button class="btn" id="xlsBtn" type="button" data-t="Excel de despacho del proyecto"></button>
       </div>
     </div>
-    <div class="card" id="dlCard" hidden><p style="margin:0 0 10px;font-weight:600" id="dlName"></p><div class="row"><button class="btn pri big" id="shareBtn" type="button" data-t="Compartir o guardar Excel"></button><a class="btn big" id="openBtn" data-t="Abrir Excel"></a></div><p class="mut small" style="margin:10px 0 0" data-t="Si no aparece en Descargas, usa «Compartir o guardar Excel» para mandarlo por correo, Teams o WhatsApp, o guardarlo en Archivos o Drive."></p></div>
+    <div class="card" id="dlCard" hidden><p style="margin:0 0 10px;font-weight:600" id="dlName"></p><div class="row"><button class="btn pri big" id="shareBtn" type="button" data-t="Compartir o guardar"></button><a class="btn big" id="openBtn" data-t="Abrir"></a></div><p class="mut small" style="margin:10px 0 0" data-t="Si no ves el botón de compartir, el archivo está en Descargas: adjúntalo desde ahí en Teams, WhatsApp o correo."></p></div>
     <details class="card" id="pendBox" open>
       <summary id="pendSum"></summary>
       <input type="text" id="pendQ" style="margin-top:10px" autocomplete="off">
@@ -175,6 +185,7 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
     <div id="pls"></div>
     <details class="card" id="plClosedBox"><summary id="plClosedSum"></summary><div id="plsC"></div></details>
     <p class="mut small" style="margin-top:8px" data-t="Todo se guarda en este teléfono."></p>
+    <p class="mut small">Versión 3 · 13-dic-2026</p>
   </section>
 </main>
 <div id="cam" aria-modal="true" role="dialog">
