@@ -55,7 +55,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,
 const EN={'Lista de la paleta':'Pallet list','Paleta':'Pallet','Imprimir':'Print','piezas':'pieces','líneas':'lines','Piezas':'Pieces','Líneas':'Lines','Peso (lb)':'Weight (lb)','Superficie (ft²)':'Surface (ft²)',
  'TROQUEL':'STAMP','MARCA':'MARK','CANT.':'QTY.','DESCRIPCIÓN':'DESCRIPTION','LARGO':'LENGTH','SIMPLE/COMPUESTA':'SIMPLE/WELDED','COATING':'COATING','PESO (lb)':'WEIGHT (lb)','SUPERFICIE (ft²)':'SURFACE (ft²)','TOTAL':'TOTAL',
  'Armada':'Packed','Este QR no trae una lista de paleta válida.':'This QR does not contain a valid pallet list.','Abre el visor de la pieza':'Open the piece viewer',
- 'Compuesta':'Welded','Simple':'Simple'};
+ 'Piezas sin pintar':'Unpainted pieces','Piezas pintadas «Preservación»':'Painted pieces «Preservation»','Compuesta':'Welded','Simple':'Simple'};
 let lang=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q)return q==='en'?'en':'es';return localStorage.getItem('lang')==='en'?'en':'es'}catch(e){return 'es'}})();
 const t=s=>lang==='en'&&EN[s]!=null?EN[s]:s;
 let D=null, ERR='';
@@ -72,7 +72,7 @@ function render(){
   const n=D.r.reduce((a,r)=>a+(+r[2]||0),0), w=D.r.reduce((a,r)=>a+(+r[5]||0),0), s=D.r.reduce((a,r)=>a+(+r[6]||0),0);
   $('h1').textContent=`${t('Paleta')} ${D.pl||'—'}`; document.title=`${t('Paleta')} ${D.pl||''} · ${D.p||''}`;
   const dt=D.d?new Date(D.d):null;
-  $('sub').textContent=[D.p,D.n,dt&&!isNaN(dt)?dt.toLocaleString(lang==='en'?'en-US':'es-US',{dateStyle:'medium',timeStyle:'short'}):''].filter(Boolean).join(' · ');
+  $('sub').textContent=[D.g==='R'?t('Piezas sin pintar'):D.g==='P'?t('Piezas pintadas «Preservación»'):'',D.p,D.n,dt&&!isNaN(dt)?dt.toLocaleString(lang==='en'?'en-US':'es-US',{dateStyle:'medium',timeStyle:'short'}):''].filter(Boolean).join(' · ');
   const visOf=r=>{ const pj=r[9]||(String(D.p||'').includes(',')?'':D.p); return pj?`../${encodeURIComponent(pj)}/?lang=${lang}#`:''; };
   const tok=x=>String(x??'').trim().replace(/[^A-Za-z0-9._~-]+/g,'_');
   const rows=D.r.map(r=>{ const mk=(D.px||'')+r[1], vis=r[1]?visOf(r):'';

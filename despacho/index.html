@@ -64,7 +64,8 @@ td .x{all:unset;cursor:pointer;padding:6px 10px;color:var(--bad);font-weight:700
 #cam video{flex:1;width:100%;object-fit:cover;min-height:0}
 #cam .bar{display:flex;gap:10px;padding:12px max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));background:#111}
 #cam .frame{position:absolute;left:50%;top:42%;width:min(70vw,320px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
-#camMsg{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));padding:12px;font-weight:700;text-align:center;display:none;color:#fff}
+#camMode{padding:calc(12px + env(safe-area-inset-top)) 12px 12px;font:700 18px/1.2 var(--body);text-align:center;color:#fff;position:relative;z-index:2}
+#camMsg{position:absolute;z-index:2;left:12px;right:12px;top:calc(58px + env(safe-area-inset-top));padding:12px;font-weight:700;text-align:center;display:none;color:#fff}
 #camMsg.ok{display:block;background:#1e7a46}#camMsg.warn{display:block;background:#8a5a00}#camMsg.bad{display:block;background:#b3261e}
 [hidden]{display:none!important}
 input[type=number],input[type=date],select{font:16px var(--body);padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -108,6 +109,24 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
 .lvl .qt input{width:64px;height:44px;text-align:center;font-family:var(--mono)}
 .lvl.over{background:var(--warnb)}
 .lvw{margin-top:12px;padding:10px;border:1px solid var(--warn);background:var(--warnb);font-size:14px}.lvw div{margin-top:4px}
+:root{--mR:#1d5fa8;--mP:#7a2e8c}
+.mR{background:var(--mR)}.mP{background:var(--mP)}.m0{background:#5d6a71}
+#modeBar{all:unset;box-sizing:border-box;cursor:pointer;position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;color:#fff;margin:12px 0}
+#modeBar.mR{background:var(--mR)}#modeBar.mP{background:var(--mP)}#modeBar.m0{background:#5d6a71}
+#modeBar:focus-visible,.mopt:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#modeBar .tx{flex:1;min-width:0}#modeBar b{display:block;font:700 18px/1.2 var(--body)}#modeBar small{font-size:13px}
+#modeBar .ch{border:1px solid rgba(255,255,255,.7);padding:8px 12px;font:600 14px var(--body)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95;display:none;align-items:flex-end;justify-content:center}
+.ov.on{display:flex}
+.ov .sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+.mopt{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:16px;margin-top:10px;color:#fff}
+.mopt.mR{background:var(--mR)}.mopt.mP{background:var(--mP)}
+.mopt b{display:block;font:700 20px/1.2 var(--body)}.mopt span,.mopt small,.mopt em{display:block;margin-top:4px;font-size:14px}.mopt em{font-style:normal;font-weight:700}
+.cpst{color:#fff;padding:12px;margin-top:10px;font-size:15px}.cpst b{display:block;font-size:17px;margin-bottom:4px}
+#viewBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border:2px solid var(--warn);background:var(--warnb);margin:12px 0;font-weight:600}
+#viewBar span{flex:1 1 200px}
+body.view .edit,body.view #palCard,body.view #live,body.view #undo,body.view #loadCard,body.view [data-del],body.view [data-use],body.view [data-delpal]{display:none!important}
+body.view .nq{pointer-events:none}
 </style>
 </head>
 <body>
@@ -128,8 +147,12 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
     <p class="mut small" style="margin:10px 0 0" data-t="Puedes elegir varios Excel a la vez (uno por proyecto). Quedan guardados en este teléfono."></p>
     <div class="row" style="margin-top:10px"><label class="btn big" for="plFile"><span data-t="Abrir PL recibido"></span></label><input type="file" id="plFile" accept=".txt,.json,text/plain" hidden></div>
       <div class="chips" id="projs"></div>
+    <div class="row" style="margin-top:14px"><button class="btn big" id="cpSave" type="button" data-t="Guardar copia"></button><label class="btn big" for="cpFile"><span data-t="Cargar copia"></span></label><input type="file" id="cpFile" accept=".txt,.json,text/plain" hidden></div>
+    <p class="mut small" style="margin:10px 0 0" data-t="«Guardar copia» baja un archivo con el conteo, por si cambias de teléfono o se borran los datos. En otro teléfono se abre con «Cargar copia»."></p>
   </section>
+  <div id="viewBar" hidden><span id="viewTxt"></span><button class="btn" id="viewExit" type="button" data-t="Salir de la copia"></button></div>
   <section id="work" hidden>
+    <button id="modeBar" type="button"><span class="tx"><b id="modeName"></b><small id="modeSub"></small></span><span class="ch" data-t="Cambiar"></span></button>
     <div class="card" id="palCard">
       <div class="row">
         <label class="f"><span data-t="Paleta actual"></span><select id="palSel"></select></label>
@@ -179,21 +202,35 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
     </details>
     <h2 data-t="Paletas"></h2>
     <div id="pals"></div>
-    <h2 data-t="Packing List"></h2>
-    <div class="card"><div class="row"><button class="btn pri big" id="plNew" type="button" data-t="Nuevo Packing List"></button></div>
+    <h2 class="edit" data-t="Packing List"></h2>
+    <div class="card edit"><div class="row"><button class="btn pri big" id="plNew" type="button" data-t="Nuevo Packing List"></button></div>
       <p class="mut small" style="margin:10px 0 0" data-t="El PL queda abierto: puedes seguir agregando paletas y piezas y volver a generarlo (Rev 1, Rev 2…). Al cerrarlo ya no se le agrega nada."></p></div>
-    <div id="pls"></div>
-    <details class="card" id="plClosedBox"><summary id="plClosedSum"></summary><div id="plsC"></div></details>
+    <div id="pls" class="edit"></div>
+    <details class="card edit" id="plClosedBox"><summary id="plClosedSum"></summary><div id="plsC"></div></details>
     <p class="mut small" style="margin-top:8px" data-t="Todo se guarda en este teléfono."></p>
-    <p class="mut small">Versión 3 · 13-dic-2026</p>
+    <p class="mut small">Versión 4 · 16-dic-2026</p>
   </section>
 </main>
 <div id="cam" aria-modal="true" role="dialog">
+  <div id="camMode"></div>
   <video id="vid" playsinline muted></video>
   <div class="frame"></div>
   <div id="camMsg"></div>
   <div class="bar"><button class="btn big" id="camClose" type="button" style="background:#fff;color:#111" data-t="Cerrar cámara"></button></div>
 </div>
+<div class="ov" id="modeBox" aria-modal="true" role="dialog"><div class="sheet">
+  <h2 style="margin-top:0" data-t="¿Qué vas a escanear?"></h2>
+  <p class="mut" style="margin:0" data-t="Cada opción lleva su propio conteo, sus pendientes, sus paletas y su Packing List."></p>
+  <div id="modeOpts"></div>
+  <div class="row" style="margin-top:12px"><button class="btn big" id="modeClose" type="button" data-t="Cancelar"></button></div>
+</div></div>
+<div class="ov" id="cpBox" aria-modal="true" role="dialog"><div class="sheet">
+  <h2 style="margin-top:0" data-t="Copia del conteo"></h2><p class="mut" style="margin:0" id="cpWhen"></p>
+  <div id="cpSum"></div>
+  <div class="row" style="margin-top:14px"><button class="btn pri big" id="cpView" type="button" data-t="Solo ver"></button><button class="btn big" id="cpGo" type="button" data-t="Seguir escaneando desde aquí"></button></div>
+  <p class="mut small" style="margin:10px 0 0" data-t="Se agrega a lo que ya tienes en este teléfono, sin borrar nada. El otro teléfono debe dejar de escanear esta parte, para no contar dos veces."></p>
+  <div class="row" style="margin-top:12px"><button class="btn big" id="cpClose" type="button" data-t="Cancelar"></button></div>
+</div></div>
 <div id="extra" aria-modal="true" role="dialog">
   <div class="sheet">
     <p class="eyebrow" id="exPal"></p>
@@ -223,6 +260,6 @@ td input.nq{width:70px;padding:6px;font:14px var(--mono)}
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jsQR.js"></script>
 <script src="lib/qrcode.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

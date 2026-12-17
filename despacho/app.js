@@ -43,6 +43,16 @@ const EN={'Despacho':'Shipping','Despacho de piezas':'Piece shipping',
  'Para quitar la línea usa ✕.':'Use ✕ to remove the line.','Abrir PL recibido':'Open received PL','Ese archivo no es un PL de Despacho.':'That file is not a Despacho PL.',
  'Ya tienes este PL. ¿Reemplazarlo por el recibido? Se pierden los cambios que le hiciste aquí.':'You already have this PL. Replace it with the received one? Your changes here will be lost.',
  'PL recibido':'PL received','PL listo para enviar':'PL ready to send','Compartir o guardar':'Share or save','Abrir':'Open','Archivo listo':'File ready','paleta':'pallet','Archivo':'File','Reemplazada':'Replaced','Cargada':'Loaded',
+ 'Piezas sin pintar':'Unpainted pieces','Piezas pintadas «Preservación»':'Painted pieces «Preservation»','Del taller hacia pintura':'From the shop to paint','De pintura hacia el proyecto':'From paint to the project',
+ '¿Qué vas a escanear?':'What are you going to scan?','Cada opción lleva su propio conteo, sus pendientes, sus paletas y su Packing List.':'Each option keeps its own count, pending pieces, pallets and Packing List.',
+ 'Cambiar':'Change','Escaneando':'Scanning','Elige qué vas a escanear':'Choose what you will scan','última usada':'last used','escaneadas':'scanned','pendientes':'pending','Cancelar':'Cancel',
+ 'Esta pieza ya se escaneó como pintada':'This piece was already scanned as painted','Taller de pintura':'Paint shop',
+ 'Guardar copia':'Save copy','Cargar copia':'Load copy','«Guardar copia» baja un archivo con el conteo, por si cambias de teléfono o se borran los datos. En otro teléfono se abre con «Cargar copia».':'«Save copy» downloads a file with the count, in case you change phones or the data is erased. On another phone open it with «Load copy».',
+ 'Copia del conteo':'Copy of the count','Guardada':'Saved','Último escaneo':'Last scan','Solo ver':'View only','Seguir escaneando desde aquí':'Continue scanning from here',
+ 'Se agrega a lo que ya tienes en este teléfono, sin borrar nada. El otro teléfono debe dejar de escanear esta parte, para no contar dos veces.':'It is added to what you already have on this phone; nothing is erased. The other phone should stop scanning this part, to avoid counting twice.',
+ 'Viendo una copia. Tu conteo no cambia.':'Viewing a copy. Your count does not change.','Salir de la copia':'Exit the copy','Todavía no hay nada escaneado para guardar.':'Nothing scanned to save yet.',
+ 'Ese archivo no es una copia de Despacho.':'That file is not a Despacho copy.','Copia guardada':'Copy saved','Copia cargada':'Copy loaded','escaneos agregados':'scans added','ya estaban aquí':'were already here','no están en la lista de este teléfono':'are not in this phone\'s list',
+ 'No hay espacio para guardar en este teléfono. Guarda una copia y quita una lista que ya no uses.':'There is no space to save on this phone. Save a copy and remove a list you no longer use.',
 };
 let lang=(()=>{try{const q=new URLSearchParams(location.search).get('lang');if(q)return q==='en'?'en':'es';return localStorage.getItem('lang')==='en'?'en':'es'}catch(e){return 'es'}})();
 const t=s=>lang==='en'&&EN[s]!=null?EN[s]:s;
@@ -54,15 +64,28 @@ document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>{lang=b.datas
 /* ---------- estado ---------- */
 const tok=s=>String(s??'').trim().replace(/[^A-Za-z0-9._~-]+/g,'_');
 const up=s=>tok(s).toUpperCase();
-const K={lists:'d2:lists',scans:'d2:scans',pals:'d2:pals',pls:'d2:pls',cur:'d2:cur'};
+// Dos conteos separados: R = piezas sin pintar (taller → pintura), P = piezas pintadas (pintura → proyecto).
+// Lo escaneado antes de separar los conteos quedó en P, con las mismas claves de siempre.
+const K={lists:'d2:lists',mode:'d2:mode',P:{S:'d2:scans',PALS:'d2:pals',PLS:'d2:pls',CUR:'d2:cur'},R:{S:'d2r:scans',PALS:'d2r:pals',PLS:'d2r:pls',CUR:'d2r:cur'}};
+const STG={R:{name:'Piezas sin pintar',sub:'Del taller hacia pintura',es:'PIEZAS SIN PINTAR',en:'UNPAINTED PIECES',file:['SIN_PINTAR','UNPAINTED']},
+  P:{name:'Piezas pintadas «Preservación»',sub:'De pintura hacia el proyecto',es:'PIEZAS PINTADAS · PRESERVACIÓN',en:'PAINTED PIECES · PRESERVATION',file:['PINTADAS','PAINTED']}};
+const STAGES=['R','P'];
+let VIEW=null;                         // viendo la copia de otro teléfono: guarda aquí lo propio y no se graba nada
+const keep=(k,v)=>VIEW?true:LS.set(k,v);
 let LISTS=LS.get(K.lists)||{};        // key → {key,project,name,file,headers,lines:[{sheet,unit,v,mk,st,pz,pi,pn,qty,wt,sa,img,small}]}
-let S=LS.get(K.scans)||[];             // [{id,ts,key,code,li,status,pal,n,man?}]
-let PALS=LS.get(K.pals)||[];           // [{id,no,type,L,W,H,gross,ts}]
-let PLS=LS.get(K.pls)||[];             // [{id,no,date,orig,dest,est,coll,tran,etd,eta,po,bol,book,multi,key,pals,state,rev,gen,nw,sig,genAt}]
-let CUR=LS.get(K.cur)||{key:'',pal:''};
+const readStage=m=>({S:LS.get(K[m].S)||[],PALS:LS.get(K[m].PALS)||[],PLS:LS.get(K[m].PLS)||[],CUR:LS.get(K[m].CUR)||{key:'',pal:''}});
+let ST={R:readStage('R'),P:readStage('P')};
+let MODE=(m=>m==='R'||m==='P'?m:null)(LS.get(K.mode)), ACT=MODE||'P';   // MODE = opción elegida (null = aún no elige); ACT = conteo en pantalla
+let S=ST[ACT].S;                       // [{id,ts,key,code,li,status,pal,n,man?}]
+let PALS=ST[ACT].PALS;                 // [{id,no,type,L,W,H,gross,ts}]
+let PLS=ST[ACT].PLS;                   // [{id,no,date,orig,dest,est,coll,tran,etd,eta,po,bol,book,multi,key,pals,state,rev,gen,nw,sig,genAt}]
+let CUR=ST[ACT].CUR;
+const stash=()=>{ ST[ACT]={S,PALS,PLS,CUR}; }, take=m=>{ ACT=m; ({S,PALS,PLS,CUR}=ST[m]); };
+function onStage(m,fn){ if(m===ACT) return fn(); const back=ACT; stash(); take(m); try{ return fn(); } finally{ stash(); take(back); } }
 const IMGS={};                         // key → Map(imgId → {ext,b64,cx,cy})
-const saveS=()=>LS.set(K.scans,S), savePals=()=>LS.set(K.pals,PALS), savePLs=()=>LS.set(K.pls,PLS), saveCur=()=>LS.set(K.cur,CUR);
-function saveLists(){ if(!LS.set(K.lists,LISTS)) show('bad','No hay espacio para guardar las listas en este teléfono. Quita una lista que ya no uses.'); }
+const noRoom=()=>show('bad',t('No hay espacio para guardar en este teléfono. Guarda una copia y quita una lista que ya no uses.'));
+const saveS=()=>{ if(!keep(K[ACT].S,S)) setTimeout(noRoom,0); }, savePals=()=>keep(K[ACT].PALS,PALS), savePLs=()=>keep(K[ACT].PLS,PLS), saveCur=()=>keep(K[ACT].CUR,CUR);
+function saveLists(){ if(!keep(K.lists,LISTS)) noRoom(); }
 const L=()=>LISTS[CUR.key]||null;
 const keys=()=>Object.keys(LISTS).sort();
 
@@ -150,7 +173,7 @@ async function parseList(book,file){
   return {list:{key:up(project),project,name,file,headers:(headers||[]).map(x=>x.h),hk:(headers||[]).map(x=>x.k),lines},IMG};}
 $('file').onchange=async e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; const done=[], bad=[];
   for(const f of fs){ try{ const r=await parseList(await readXlsx(await f.arrayBuffer()),f.name); if(!r){ bad.push(f.name); continue; }
-      const k=r.list.key, was=!!LISTS[k], prev=LISTS[k]||null; LISTS[k]=r.list; IMGS[k]=r.IMG; await IDB.put('imgs:'+k,[...r.IMG.entries()]); relink(k,prev); done.push(`${r.list.project} (${t(was?'Reemplazada':'Cargada')})`); CUR.key=k;
+      const k=r.list.key, was=!!LISTS[k], prev=LISTS[k]||null; LISTS[k]=r.list; IMGS[k]=r.IMG; await IDB.put('imgs:'+k,[...r.IMG.entries()]); STAGES.forEach(m=>onStage(m,()=>relink(k,prev))); done.push(`${r.list.project} (${t(was?'Reemplazada':'Cargada')})`); CUR.key=k;
     }catch(err){ console.error(err); bad.push(f.name+': '+(err.message||err)); } }
   saveLists(); saveCur(); render();
   if(bad.length) show('bad',t('No se encontró una lista de troquelados en')+': '+bad.join(' · ')+(done.length?' — '+t('Listas cargadas')+': '+done.join(', '):''));
@@ -174,7 +197,7 @@ function listFor(proj){ if(!proj) return CUR.key&&LISTS[CUR.key]?CUR.key:''; if(
   const c=keys().filter(k=>proj.startsWith(k)||k.startsWith(proj)); return c.length===1?c[0]:''; }
 const good=s=>s.status==='ok'||s.status==='warn'||s.status==='man';
 const nOf=s=>+s.n||1;
-const shipped=(k,li)=>S.reduce((a,s)=>a+(s.key===k&&s.li===li&&(s.status==='ok'||s.status==='warn')?nOf(s):0),0);
+const shipped=(k,li,SS=S)=>SS.reduce((a,s)=>a+(s.key===k&&s.li===li&&(s.status==='ok'||s.status==='warn')?nOf(s):0),0);
 const pieceKey=(k,p)=>p.pc?[k,p.mk,p.st,up(p.unit),p.pc].join('|'):'';
 function find(k,p){ const ls=LISTS[k]; if(!ls) return -1; let idx=[]; ls.lines.forEach((l,i)=>{ if(l.mk===p.mk&&(!p.st||l.st===p.st)) idx.push(i); });
   if(!idx.length&&p.st) ls.lines.forEach((l,i)=>{ if(l.st===p.st) idx.push(i); });
@@ -200,7 +223,7 @@ function palBlock(pal,key){ if(palLocked(pal.id)) return t('Esta paleta está en
 const projName=k=>LISTS[k]?LISTS[k].project:k;
 let lastCode='',lastAt=0;
 function scan(code,fromCam){
-  code=String(code||'').trim(); if(!code) return null; const now=Date.now();
+  code=String(code||'').trim(); if(!code||VIEW) return null; if(!MODE){ askMode(()=>scan(code,false)); return null; } const now=Date.now();
   if(fromCam&&code===lastCode&&now-lastAt<2500) return null; lastCode=code; lastAt=now;
   const p=parse(code), k=listFor(p.proj);
   if(!k){ const txt=p.proj?`${t('Esta pieza es del proyecto')} ${p.proj}: ${t('carga su lista de troquelados')}.`:t('Carga primero la lista de troquelados.'); show('bad',txt,code); feedback('bad'); return {cls:'bad',txt}; }
@@ -211,13 +234,16 @@ function scan(code,fromCam){
     if(prev){ const pp=palOf(prev.pal), pl=plOfPal(prev.pal); const txt=`${t('Esta pieza ya se escaneó')} — ${p.st||p.mk} · ${p.pc.replace('-',' '+t('de')+' ')} · ${t('Paleta')} ${pp?pp.no:'—'}${pl?' · '+(pl.no||'PL'):''}`;
       show('warn',txt,code); feedback('warn'); return {cls:'warn',txt}; } }
   const ls=LISTS[k], li=find(k,p); let status, n=1;
+  // en este teléfono ya salió como pintada: no puede volver a salir sin pintar
+  if(ACT==='R'){ const PS=ST.P.S, done=pk?PS.some(s=>good(s)&&s.key===k&&s.code&&pieceKey(k,parse(s.code))===pk):li>=0&&shipped(k,li,PS)>=ls.lines[li].qty;
+    if(done){ const txt=`${t('Esta pieza ya se escaneó como pintada')} — ${p.st||p.mk}${p.pc?' · '+p.pc.replace('-',' '+t('de')+' '):''}`; show('warn',txt,code); feedback('warn'); return {cls:'warn',txt}; } }
   if(li<0) status='bad'; else { const l=ls.lines[li], rem=l.qty-shipped(k,li); if(l.small&&!p.pc&&rem>1) n=rem; status=rem<=0?'warn':'ok'; }
   S.push({id:uid(),ts:now,key:k,code,li,status,pal:pal.id,n}); saveS(); render();
   const l=li>=0?ls.lines[li]:null, desc=l?[l.st,l.mk,hv(l,'desc',ls),l.pz&&l.pz!=='—'?l.pz:''].filter(Boolean).join(' · '):p.mk;
   const txt=status==='ok'?`${t('OK')} — ${desc}${n>1?` (${n} ${t('piezas')})`:l.pi?'':` (${shipped(k,li)} ${t('de')} ${l.qty})`} · ${t('Paleta')} ${pal.no||'—'}`:status==='warn'?`${t('Ya se despacharon todas')} — ${desc} (${shipped(k,li)} ${t('de')} ${l.qty})`:`${t('No está en la lista')} — ${p.st||p.mk}`;
   const cls=status==='ok'?'ok':status==='warn'?'warn':'bad';
   show(cls,txt,code); feedback(cls); return {cls,txt}; }
-function show(cls,txt,code){ const m=$('msg'); m.className=cls; m.innerHTML=esc(txt)+(code?'<small>'+esc(code)+'</small>':''); }
+function show(cls,txt,code){ const m=$('msg'); if($('work').hidden) $('loadCard').after(m); else if(m.parentNode!==$('work')) $('live').before(m); m.className=cls; m.innerHTML=esc(txt)+(code?'<small>'+esc(code)+'</small>':''); }
 let AC=null;
 function feedback(cls){ try{ navigator.vibrate&&navigator.vibrate(cls==='ok'?80:[120,80,120]); }catch(e){}
   try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const o=AC.createOscillator(), g=AC.createGain(); o.frequency.value=cls==='ok'?1200:cls==='warn'?600:300; g.gain.value=.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+(cls==='ok'?.12:.3)); }catch(e){} }
@@ -230,7 +256,7 @@ $('tb').onchange=e=>{ const x=e.target.closest('[data-nq]'); if(!x) return; cons
 const TYPES=['Pallet / Skid','Truck','Box','Crate','Bundle','Loose'], TYPES_ES={'Pallet / Skid':'Paleta / Skid','Box':'Caja','Crate':'Huacal','Bundle':'Atado','Loose':'Suelto','Truck':'Camión'};
 function fillTypes(){ $('pType').innerHTML=TYPES.map(x=>`<option value="${esc(x)}">${esc(lang==='en'?x:TYPES_ES[x]+' ('+x+')')}</option>`).join(''); }
 $('palSel').onchange=e=>{ CUR.pal=e.target.value; saveCur(); render(); };
-$('palNew').onclick=()=>{ newPal(); $('pNo').focus(); };
+$('palNew').onclick=()=>withMode(()=>{ newPal(); $('pNo').focus(); });
 [['pNo','no'],['pType','type'],['pGross','gross'],['pL','L'],['pW','W'],['pH','H']].forEach(([id,f])=>{ $(id).addEventListener(id==='pType'?'change':'input',e=>{ const p=palOf(CUR.pal); if(!p||palLocked(p.id)) return; p[f]=e.target.value; savePals(); renderPalInfo(); renderPalSel(); clearTimeout(rpT); rpT=setTimeout(()=>{ renderLive(); renderPals(); renderPLs(); },600); }); });
 let rpT=0;
 const num=v=>{ const x=parseFloat(v); return isFinite(x)?x:0; };
@@ -265,7 +291,7 @@ function renderPalInfo(){ const p=palOf(CUR.pal); const dis=!p;
 
 /* ---------- pieza extra ---------- */
 let exMode='list';
-$('extraBtn').onclick=()=>{ const p=activePal(); const b=palBlock(p,''); if(b){ show('bad',b); return; } $('exPal').textContent=t('Paleta')+' '+(p.no||'—'); $('extra').classList.add('on'); $('mProj').value=L()?L().project:''; $('exQ').value=''; setEx(exMode); renderEx(); };
+$('extraBtn').onclick=()=>withMode(()=>{ const p=activePal(); const b=palBlock(p,''); if(b){ show('bad',b); return; } $('exPal').textContent=t('Paleta')+' '+(p.no||'—'); $('extra').classList.add('on'); $('mProj').value=L()?L().project:''; $('exQ').value=''; setEx(exMode); renderEx(); });
 $('exClose').onclick=()=>$('extra').classList.remove('on');
 $('extra').onclick=e=>{ if(e.target===$('extra')) $('extra').classList.remove('on'); };
 function setEx(m){ exMode=m; document.querySelectorAll('[data-ex]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ex===m))); $('exList').hidden=m!=='list'; $('exMan').hidden=m!=='man'; }
@@ -305,7 +331,7 @@ async function camOpen(){ try{ stream=await navigator.mediaDevices.getUserMedia(
     }catch(e){} busy=false; };
   raf=requestAnimationFrame(loop); }
 function camClose(){ cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(x=>x.stop()); stream=null; $('cam').classList.remove('on'); }
-$('camBtn').onclick=()=>{ activePal(); camOpen(); }; $('camClose').onclick=camClose;
+$('camBtn').onclick=()=>askMode(()=>{ activePal(); camOpen(); }); $('camClose').onclick=camClose;
 
 /* ---------- QR de la paleta (lista comprimida en el enlace) ---------- */
 const PAL_URL='https://lndusa-visor.github.io/paleta/';
@@ -322,7 +348,7 @@ async function palLink(p){
   const rows=LN.map(x=>x.man?[x.s.man.mat||'','',x.q,x.s.man.desc,'',Math.round(num(x.s.man.wt)*x.q*10)/10,0,'','',pr.length>1?projName(x.key):'']
     :[String(hv(x.l,'stamp',x.ls)||''),String(hv(x.l,'mark',x.ls)||'').slice(px.length),x.q,String(hv(x.l,'desc',x.ls)||''),String(hv(x.l,'len',x.ls)||''),Math.round(x.l.wt*x.q*10)/10,Math.round(x.l.sa*x.q*100)/100,String(hv(x.l,'tipo2',x.ls)||''),String(hv(x.l,'coat',x.ls)||''),pr.length>1?projName(x.key):'']);
   const sc=palScans(p.id), last=sc.length?sc[sc.length-1].ts:Date.now();
-  const json=JSON.stringify({v:1,p:pr.map(projName).join(', '),n:pr.length===1&&LISTS[pr[0]]?LISTS[pr[0]].name||'':'',pl:p.no||'',d:new Date(last).toISOString().slice(0,16)+'Z',px,r:rows});
+  const json=JSON.stringify({v:1,g:ACT,p:pr.map(projName).join(', '),n:pr.length===1&&LISTS[pr[0]]?LISTS[pr[0]].name||'':'',pl:p.no||'',d:new Date(last).toISOString().slice(0,16)+'Z',px,r:rows});
   let enc='';
   try{ if(typeof CompressionStream!=='undefined'){ const st=new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw')); enc='z'+b64u(new Uint8Array(await new Response(st).arrayBuffer())); } }catch(e){ enc=''; }
   if(!enc) enc='u'+b64u(new TextEncoder().encode(json));
@@ -337,8 +363,8 @@ function qrPng(text,px){ const k=text+'|'+px; if(qrCache.has(k)) return qrCache.
 const fmt=(n,d=0)=>Number(n||0).toLocaleString(lang==='en'?'en-US':'es-US',{maximumFractionDigits:d,minimumFractionDigits:d});
 const stTxt=s=>s==='dup'?t('Esta pieza ya se escaneó'):s==='ok'?t('OK'):s==='warn'?t('Ya se despacharon todas'):s==='man'?t('Manual'):s==='nolist'?t('carga su lista de troquelados'):t('No está en la lista');
 const stCls=s=>s==='ok'||s==='man'?'st-ok':s==='warn'?'st-warn':'st-bad';
-function projStats(k){ const ls=LISTS[k]; if(!ls) return {n:0,f:0,done:0,w:0,tot:0}; let n=0,w=0,f=0,done=0,tot=0;
-  const sh=new Array(ls.lines.length).fill(0); S.forEach(s=>{ if(s.key===k&&s.li>=0&&(s.status==='ok'||s.status==='warn')){ sh[s.li]+=nOf(s); } });
+function projStats(k,S_=S,LL=LISTS){ const ls=LL[k]; if(!ls) return {n:0,f:0,done:0,w:0,tot:0}; let n=0,w=0,f=0,done=0,tot=0;
+  const sh=new Array(ls.lines.length).fill(0); S_.forEach(s=>{ if(s.key===k&&s.li>=0&&(s.status==='ok'||s.status==='warn')){ sh[s.li]+=nOf(s); } });
   ls.lines.forEach((l,i)=>{ tot+=l.qty; n+=Math.min(sh[i],l.qty); w+=l.wt*Math.min(sh[i],l.qty); f+=Math.max(0,l.qty-sh[i]); if(sh[i]>=l.qty) done++; });
   return {n,f,done,w,tot,sh}; }
 function renderProjs(){ $('projs').innerHTML=keys().map(k=>{ const st=projStats(k), ls=LISTS[k];
@@ -349,9 +375,9 @@ $('projs').onclick=e=>{ const x=e.target.closest('[data-rm]'); if(x){ const k=x.
   const c=e.target.closest('[data-pk]'); if(c){ CUR.key=c.dataset.pk; saveCur(); render(); } };
 function render(){
   if(!$('tb')) return;
-  renderProjs(); const has=keys().length>0||S.length>0||PALS.length>0;
+  if(!LISTS[CUR.key]) CUR.key=keys()[0]||'';
+  renderMode(); renderProjs(); const has=keys().length>0||S.length>0||PALS.length>0;
   $('work').hidden=!has; if(!has){ $('live').innerHTML=''; return; }
-  if(CUR.key&&!LISTS[CUR.key]) CUR.key=keys()[0]||'';
   const ls=L();
   $('title').textContent=ls?[ls.project,ls.name].filter(Boolean).join(' · '):t('Despacho de piezas');
   renderPalSel(); renderPalInfo();
@@ -396,7 +422,7 @@ $('pals').onclick=async e=>{
 /* ---------- Packing List ---------- */
 const today=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
 const usDate=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||'')); return m?`${m[2]}/${m[3]}/${m[1]}`:(s||''); };
-$('plNew').onclick=()=>{ const x=makePL(); newPal(); openPL=x.id; renderPLs(); setTimeout(()=>{ const el=document.querySelector('#live [data-lf="no"]'); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } },50); };
+$('plNew').onclick=()=>withMode(()=>{ const x=makePL(); newPal(); openPL=x.id; renderPLs(); setTimeout(()=>{ const el=document.querySelector('#live [data-lf="no"]'); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } },50); });
 let openPL='';
 const F=[['no','No. de PL','text'],['date','Fecha del PL','date'],['orig','Origen','text'],['dest','Destino','text'],['est','Estatus','text'],['coll','Collection date','date'],['tran','Tránsito','text'],['etd','ETD','date'],['eta','ETA Guyana','date'],['po','PO','text'],['bol','BOL','text'],['book','Booking','text']];
 const plScans=x=>S.filter(s=>x.pals.includes(s.pal)&&good(s));
@@ -543,7 +569,7 @@ async function genPL(x){
   // ---------- hoja PL ----------
   const R=[], M=[], H={}; const NC=8;
   const put=(r,c,v)=>{ (R[r]=R[r]||[])[c]=v; };
-  put(0,0,{v:'PACKING LIST · LND SHIPPING TRACKER',s:1}); put(1,0,{v:plno,s:2}); H[1]=30; if(x.rev>0) put(1,7,{v:'Rev '+x.rev,s:32});
+  put(0,0,{v:'PACKING LIST · LND SHIPPING TRACKER · '+W(STG[ACT].es,STG[ACT].en),s:1}); put(1,0,{v:plno,s:2}); H[1]=30; if(x.rev>0) put(1,7,{v:'Rev '+x.rev,s:32});
   put(2,0,{v:`${x.orig||'—'} → ${x.dest||'—'} · PL Date ${usDate(x.date)||'—'}`,s:3});
   const grp=[[0,1],[2,3],[4,5],[6,7]], fields=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA GUYANA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
   let r=4; fields.forEach(fr=>{ fr.forEach(([lab,val],gi)=>{ const [a,b]=grp[gi]; put(r,a,{v:lab,s:4}); put(r+1,a,{v:val||'—',s:5}); for(let c=a+1;c<=b;c++) put(r+1,c,{v:'',s:5}); if(b>a){ M.push(`${colL(a)}${r+1}:${colL(b)}${r+1}`,`${colL(a)}${r+2}:${colL(b)}${r+2}`); } }); H[r]=14; H[r+1]=20; r+=2; });
@@ -588,8 +614,9 @@ async function genPL(x){
   z.file('xl/_rels/workbook.xml.rels',wbRels(2)); z.file('xl/styles.xml',PL_STYLES);
   z.file('xl/worksheets/sheet1.xml',sheetXml(R,{cols:[6,24,46,11,22,11,7,12],heights:H,merge:M,portrait:true,margins:0.4}));
   z.file('xl/worksheets/sheet2.xml',sheetXml(B,{cols:[16,16,11,11,11,11,15,15,10,12],heights:{0:30},freeze:1}));
-  const fn=`${plno.replace(/[^\w.-]+/g,'_')}${x.rev>0?'_Rev'+x.rev:''}.xlsx`;
+  const fn=`${plno.replace(/[^\w.-]+/g,'_')}_${stgFile()}${x.rev>0?'_Rev'+x.rev:''}.xlsx`;
   await deliver(z,fn); renderPLs(); renderLive(); return fn; }
+const stgFile=()=>STG[ACT].file[lang==='en'?1:0];
 const fmtUS=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
 
 /* ---------- Excel de despacho del proyecto (registro de escaneos + resumen) ---------- */
@@ -610,8 +637,8 @@ async function download(){
   const ls=L(); if(!ls){ show('bad',t('Carga primero la lista de troquelados.')); return; }
   const k=ls.key, H=ls.headers, HK=ls.hk||H.map(kind), now=new Date(), dstr=now.toLocaleDateString(lang==='en'?'en-US':'es-US');
   const hdr=['#',...H,t('DIBUJO'),t('ESTADO'),t('FECHA'),t('HORA'),t('NO. PALETA')], dwCol=1+H.length;
-  const R=[[{v:[ls.project,ls.name].filter(Boolean).join(' · ')+' — '+t('DESPACHO'),s:1}],[t('FECHA')+': '+dstr],[],hdr.map(h=>({v:h,s:2}))];
-  const hts={3:30}, pics=[], media=new Map(), imgs=IMGS[k]||new Map();
+  const R=[[{v:[ls.project,ls.name].filter(Boolean).join(' · ')+' — '+t('DESPACHO')+' · '+STG[ACT][lang==='en'?'en':'es'],s:1}],[t('FECHA')+': '+dstr],[],hdr.map(h=>({v:h,s:2}))];
+  const hts={3:30}, pics=[], media=new Map(), imgs=(!VIEW&&IMGS[k])||new Map();
   const SC=S.filter(s=>s.key===k); let gn=0,gw=0,ga=0;
   const byPal=new Map(); SC.forEach(s=>{ if(!byPal.has(s.pal)) byPal.set(s.pal,[]); byPal.get(s.pal).push(s); });
   for(const [pid,arr] of byPal){ const p=palOf(pid); let n=0,w=0,a=0;
@@ -628,7 +655,7 @@ async function download(){
   const wid=kk=>kk==='desc'?20:kk==='mark'?18:kk==='len'?13:kk==='tipo2'?13:kk==='tipo'?14:kk==='coat'?12:kk==='wt'||kk==='sa'?12:9;
   const cols=[5,...HK.map(wid),27,18,11,12,14];
   const st=projStats(k);
-  const RS=[[{v:[ls.project,ls.name].filter(Boolean).join(' · ')+' — '+t('Resumen'),s:1}],[],[t('HOJA'),...H,t('DESPACHADO'),t('PENDIENTE')].map(h=>({v:h,s:2}))];
+  const RS=[[{v:[ls.project,ls.name].filter(Boolean).join(' · ')+' — '+t('Resumen')+' · '+STG[ACT][lang==='en'?'en':'es'],s:1}],[],[t('HOJA'),...H,t('DESPACHADO'),t('PENDIENTE')].map(h=>({v:h,s:2}))];
   ls.lines.forEach((l,i)=>{ const n=st.sh[i], p=Math.max(0,l.qty-n); RS.push([{v:l.sheet,s:3},...HK.map(kk=>({v:hv(l,kk,ls)??'',s:3})),{v:n,s:n>=l.qty?4:n>0?5:3},{v:p,s:p?3:4}]); });
   const z=new JSZip(); const n1=t('DESPACHO').slice(0,31), n2=t('Resumen').toUpperCase().slice(0,31);
   z.file('[Content_Types].xml',CT(2,'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>')); z.file('_rels/.rels',RELS0);
@@ -644,10 +671,10 @@ async function download(){
     const E=9525; let dr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
     pics.forEach((p,i)=>{ const cw=Math.round(((cols[p.c]||10)*7+5)*E), off=Math.max(2*E,Math.round((cw-p.cx)/2)); dr+=`<xdr:oneCellAnchor><xdr:from><xdr:col>${p.c}</xdr:col><xdr:colOff>${off}</xdr:colOff><xdr:row>${p.r}</xdr:row><xdr:rowOff>${Math.max(2*E,Math.round(((hts[p.r]||15)*4/3*E-p.cy)/2))}</xdr:rowOff></xdr:from><xdr:ext cx="${p.cx}" cy="${p.cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i+2}" name="Pic ${i+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="${ids.get(p.img)}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`; });
     z.file('xl/drawings/drawing1.xml',dr+'</xdr:wsDr>'); }
-  const pad=n=>String(n).padStart(2,'0'), fn=`${(ls.project||'Proyecto').replace(/[^\w.-]+/g,'_')}_${t('DESPACHO')}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
+  const pad=n=>String(n).padStart(2,'0'), fn=`${(ls.project||'Proyecto').replace(/[^\w.-]+/g,'_')}_${t('DESPACHO')}_${stgFile()}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
   return deliver(z,fn); }
 $('xlsBtn').onclick=()=>download().catch(e=>show('bad',String(e.message||e)));
-window.__desp={scan,download,genPL,genPDF,get LISTS(){return LISTS},get S(){return S},get PALS(){return PALS},get PLS(){return PLS},parseList,readXlsx};
+window.__desp={setMode,render,get MODE(){return MODE},get ST(){stash();return ST},scan,download,genPL,genPDF,get LISTS(){return LISTS},get S(){return S},get PALS(){return PALS},get PLS(){return PLS},parseList,readXlsx};
 
 /* ---------- PL en vivo ---------- */
 // una línea del PL junta las líneas de la lista con el mismo troquel, marca y unidad
@@ -706,7 +733,7 @@ function renderLive(){
       body+=`<div class="lvl${over?' over':''}"><div class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small>${note?`<small class="${over?'st-warn':rem0(note)}">${esc(note)}</small>`:''}</div>
         <div class="qt"><button class="btn" type="button" data-step="-1" data-i="${i}" aria-label="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" data-qi="${i}" value="${o.q}" aria-label="${esc(t('Cantidad'))}"><button class="btn" type="button" data-step="1" data-i="${i}" aria-label="+1">+</button>${all!=null?`<button class="btn" type="button" data-all="${i}">${esc(t('Todas'))}</button>`:''}<button class="btn" type="button" data-rmq="${i}" aria-label="${esc(t('Quitar'))}" style="color:var(--bad)">✕</button></div></div>`; }); });
   const sel=open.length>1?`<select data-lf="sel" style="margin-bottom:8px">${open.map(y=>`<option value="${y.id}"${y.id===x.id?' selected':''}>${esc(y.no||'PL')} · ${esc(y.dest||'—')} · ${esc(usDate(y.date))}</option>`).join('')}</select>`:'';
-  box.innerHTML=head+sel+`<div class="g3"><label class="f"><span>${esc(t('No. de PL'))}</span><input type="text" data-lf="no" value="${esc(x.no)}" autocomplete="off"></label><label class="f"><span>${esc(t('Destino'))}</span><input type="text" data-lf="dest" value="${esc(x.dest)}" autocomplete="off"></label><label class="f"><span>PO</span><input type="text" data-lf="po" value="${esc(x.po)}" autocomplete="off"></label></div>
+  box.innerHTML=head+sel+`<div class="g3"><label class="f"><span>${esc(t('No. de PL'))}</span><input type="text" data-lf="no" value="${esc(x.no)}" autocomplete="off"></label><label class="f"><span>${esc(t('Destino'))}</span><input type="text" data-lf="dest" value="${esc(x.dest)}" placeholder="${ACT==='R'?esc(t('Taller de pintura')):''}" autocomplete="off"></label><label class="f"><span>PO</span><input type="text" data-lf="po" value="${esc(x.po)}" autocomplete="off"></label></div>
     <div class="stats" style="margin-top:10px"><div class="stat"><b>${fmt(nb)}</b><span>${esc(t('Bultos'))}</span></div><div class="stat"><b>${fmtQ(tn)}</b><span>${esc(t('piezas'))}</span></div><div class="stat"><b>${fmt(tw)}</b><span>lb</span></div><div class="stat"><b>${fmt(tc,2)}</b><span>CBM m³</span></div></div>
     ${body}
     ${issuesBox(x)}
@@ -755,7 +782,7 @@ async function sendPL(x){
   const pals=x.pals.map(palOf).filter(Boolean), ids=new Set(pals.map(p=>p.id)), scans=S.filter(s=>ids.has(s.pal)&&good(s));
   if(!scans.length){ show('bad',t('Elige al menos una paleta con piezas.')); return; }
   const lists={}; scans.forEach(s=>{ if(LISTS[s.key]) lists[s.key]=LISTS[s.key]; });
-  const json=JSON.stringify({app:'despacho-pl',v:1,sentAt:Date.now(),pl:x,pals,scans,lists});
+  const json=JSON.stringify({app:'despacho-pl',v:1,stage:ACT,sentAt:Date.now(),pl:x,pals,scans,lists});
   // .txt porque es lo que Android y iPhone dejan compartir
   const fn=`PL_${fileSafe(x.no)}_revision.txt`, file=new File([json],fn,{type:'text/plain'}); window.__lastSend=json;
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:fn}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
@@ -763,8 +790,9 @@ async function sendPL(x){
 const lineId=l=>[l.sheet,l.unit,l.st,l.mk,l.pi,l.pn].join('|');
 function importPL(d){
   if(!d||d.app!=='despacho-pl'||!d.pl||!Array.isArray(d.pals)||!Array.isArray(d.scans)) throw new Error(t('Ese archivo no es un PL de Despacho.'));
+  const back=MODE; setMode(d.stage==='R'?'R':'P');
   const old=PLS.find(y=>y.id===d.pl.id);
-  if(old&&!confirm(t('Ya tienes este PL. ¿Reemplazarlo por el recibido? Se pierden los cambios que le hiciste aquí.'))) return false;
+  if(old&&!confirm(t('Ya tienes este PL. ¿Reemplazarlo por el recibido? Se pierden los cambios que le hiciste aquí.'))){ setMode(back); return false; }
   const drop=new Set([...(old?old.pals:[]),...d.pals.map(p=>p.id)]);
   S=S.filter(s=>!drop.has(s.pal)); PALS=PALS.filter(p=>!drop.has(p.id)); PLS=PLS.filter(y=>y.id!==d.pl.id);
   PLS.forEach(y=>{ y.pals=y.pals.filter(id=>!drop.has(id)); });
@@ -773,12 +801,13 @@ function importPL(d){
   Object.entries(d.lists||{}).forEach(([k,list])=>{ const mine=LISTS[k], inc=d.scans.filter(s=>s.key===k&&s.status!=='man');
     if(!mine){ LISTS[k]=list; return; }
     if(inc.every(s=>moved(list,mine,s)>=0)){ inc.forEach(s=>{ s.li=moved(list,mine,s); }); return; }
-    S.filter(s=>s.key===k&&s.status!=='man').forEach(s=>{ s.li=moved(mine,list,s); if(s.li<0) s.status='bad'; }); LISTS[k]=list; });
+    STAGES.forEach(m=>onStage(m,()=>{ S.filter(s=>s.key===k&&s.status!=='man').forEach(s=>{ s.li=moved(mine,list,s); if(s.li<0) s.status='bad'; }); saveS(); })); LISTS[k]=list; });
   const x=Object.assign(d.pl,{state:'open'}); PALS.push(...d.pals); S.push(...d.scans); S.sort((a,b)=>a.ts-b.ts); PLS.push(x);
   CUR={key:Object.keys(d.lists||{})[0]||CUR.key,pal:x.pals[x.pals.length-1]||'',pl:x.id};
   saveLists(); saveS(); savePals(); savePLs(); saveCur(); return true; }
 $('plFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ let d; try{ d=JSON.parse(await f.text()); }catch(err){ throw new Error(t('Ese archivo no es un PL de Despacho.')); }
+    if(d&&d.app==='despacho-copia'){ openCopy(d); return; }
     if(importPL(d)){ render(); show('ok',t('PL recibido')+': '+(d.pl.no||'PL')); $('live').scrollIntoView({behavior:'smooth'}); } }
   catch(err){ console.error(err); show('bad',String(err.message||err)); } };
 
@@ -807,7 +836,7 @@ function genPDF(x){
   const pr=plProjs(x).map(projName), totLb=pals.reduce((a,p)=>a+grossOf(p),0), totCbm=pals.reduce((a,p)=>a+cbm(p),0), totN=pals.reduce((a,p)=>a+palTot(p.id).n,0), totL=pals.reduce((a,p)=>a+palLines(p.id).length,0);
   const est=pals.filter(grossEst).map(palLabel);
   page();
-  text(M,y+8,'LINDSAYCA MANUFACTURING USA · PACKING LIST',9,{b:1,color:'#B5342A'}); if(x.rev>0) text(M+CW,y+8,'Rev '+x.rev,12,{b:1,color:'#B5342A',align:'r'});
+  text(M,y+8,'LINDSAYCA MANUFACTURING USA · PACKING LIST · '+W(STG[ACT].es,STG[ACT].en),9,{b:1,color:'#B5342A'}); if(x.rev>0) text(M+CW,y+8,'Rev '+x.rev,12,{b:1,color:'#B5342A',align:'r'});
   text(M,y+32,x.no||'PL',20,{b:1}); text(M,y+47,`${x.orig||'—'} → ${x.dest||'—'}`,10,{color:'#5D6A71'}); y+=60;
   const info=[[['PL DATE',usDate(x.date)],[W('ORIGEN','ORIGIN'),x.orig],[W('DESTINO','DESTINATION'),x.dest],[W('ESTATUS','STATUS'),x.est]],[['COLLECTION DATE',usDate(x.coll)],[W('TRÁNSITO','TRANSIT'),x.tran],['ETD',usDate(x.etd)],['ETA GUYANA',usDate(x.eta)]],[[W('PROYECTO(S)','PROJECT(S)'),pr.join(', ')],['PO',x.po],['BOL',x.bol],['BOOKING',x.book]]];
   info.forEach(row=>{ const w=CW/4, vals=row.map(([,v])=>wrap(v||'—',w-10,9,1)), h=16+11*Math.max(...vals.map(v=>v.length));
@@ -831,7 +860,68 @@ function genPDF(x){
   let out='%PDF-1.4\n'; const off=[]; objs.forEach((o,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${o}\nendobj\n`; });
   const xr=out.length; out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
   const u8=new Uint8Array(out.length); for(let i=0;i<out.length;i++) u8[i]=out.charCodeAt(i)&255;
-  const fn=`${fileSafe(x.no)}${x.rev>0?'_Rev'+x.rev:''}.pdf`; deliverBlob(new Blob([u8],{type:'application/pdf'}),fn); renderPLs(); renderLive(); return fn; }
+  const fn=`${fileSafe(x.no)}_${stgFile()}${x.rev>0?'_Rev'+x.rev:''}.pdf`; deliverBlob(new Blob([u8],{type:'application/pdf'}),fn); renderPLs(); renderLive(); return fn; }
+
+/* ---------- sin pintar / pintadas ---------- */
+let askCb=null;
+function setMode(m){ if(m!==ACT){ const key=CUR.key; stash(); take(m||'P'); if(LISTS[key]) CUR.key=key; } MODE=m; keep(K.mode,m); lastCode=''; openPL=''; if(CUR.key) saveCur(); }
+const withMode=fn=>MODE?fn():askMode(fn);
+function askMode(cb){ askCb=cb||null; const key=LISTS[CUR.key]?CUR.key:'';
+  $('modeOpts').innerHTML=STAGES.map(m=>{ const st=key?projStats(key,m===ACT?S:ST[m].S):null;
+    return `<button type="button" class="mopt m${m}" data-mode="${m}"><b>${esc(t(STG[m].name))}</b><span>${esc(t(STG[m].sub))}</span>${st?`<small>${esc(projName(key))} · ${fmt(st.n)} ${esc(t('de'))} ${fmt(st.tot)} ${esc(t('escaneadas'))}</small>`:''}${m===MODE?`<em>✓ ${esc(t('última usada'))}</em>`:''}</button>`; }).join('');
+  $('modeBox').classList.add('on'); }
+$('modeBox').onclick=e=>{ const b=e.target.closest('[data-mode]'); if(!b){ if(e.target===$('modeBox')||e.target.closest('#modeClose')){ $('modeBox').classList.remove('on'); askCb=null; } return; }
+  const cb=askCb; askCb=null; $('modeBox').classList.remove('on'); if(b.dataset.mode!==MODE){ setMode(b.dataset.mode); $('msg').className=''; } render(); if(cb) cb(); };
+$('modeBar').onclick=()=>askMode(null);
+function renderMode(){ const m=MODE; document.body.classList.toggle('view',!!VIEW); $('modeBar').className=m?'m'+m:'m0';
+  $('modeName').textContent=t(m?STG[m].name:'Elige qué vas a escanear'); $('modeSub').textContent=m?t(STG[m].sub):'';
+  $('camMode').className=m?'m'+m:''; $('camMode').textContent=m?t(STG[m].name):''; $('viewBar').hidden=!VIEW;
+  if(VIEW) $('viewTxt').textContent=`${t('Viendo una copia. Tu conteo no cambia.')} ${t('Guardada')}: ${dtTxt(VIEW.at)}`; }
+const dtTxt=ts=>ts?new Date(ts).toLocaleString(lang==='en'?'en-US':'es-US',{dateStyle:'short',timeStyle:'short'}):'—';
+
+/* ---------- copia del conteo ---------- */
+$('cpSave').onclick=async()=>{ stash(); if(!STAGES.some(m=>ST[m].S.length)){ show('warn',t('Todavía no hay nada escaneado para guardar.')); return; }
+  const used=new Set(); STAGES.forEach(m=>ST[m].S.forEach(s=>used.add(s.key))); const lists={}; keys().forEach(k=>{ if(used.has(k)) lists[k]=LISTS[k]; });
+  const d=new Date(), p=n=>String(n).padStart(2,'0'), json=JSON.stringify({app:'despacho-copia',v:1,savedAt:+d,mode:MODE,stages:ST,lists}); window.__lastCopy=json;
+  const fn=`Despacho_copia_${STAGES.filter(m=>ST[m].S.length).map(m=>STG[m].file[lang==='en'?1:0]).join('_')}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.txt`, file=new File([json],fn,{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:fn}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  deliverBlob(file,fn); show('ok',t('Copia guardada')+': '+fn); };
+let COPY='';
+const copyOk=d=>d&&d.app==='despacho-copia'&&d.lists&&d.stages&&STAGES.every(m=>d.stages[m]&&['S','PALS','PLS'].every(f=>Array.isArray(d.stages[m][f])));
+function openCopy(d){ if(!copyOk(d)) throw new Error(t('Ese archivo no es una copia de Despacho.')); COPY=JSON.stringify(d);
+  $('cpWhen').textContent=`${t('Guardada')}: ${dtTxt(d.savedAt)}`;
+  $('cpSum').innerHTML=STAGES.filter(m=>d.stages[m].S.length).map(m=>{ const g=d.stages[m], ks=[...new Set(g.S.filter(good).map(s=>s.key))], last=Math.max(...g.S.map(s=>s.ts)), np=new Set(g.S.filter(good).map(s=>s.pal)).size;
+    return `<div class="cpst m${m}"><b>${esc(t(STG[m].name))}</b>${ks.map(k=>{ const st=projStats(k,g.S,d.lists), nm=d.lists[k]?d.lists[k].project:k; return `<div>${esc(nm)}: ${fmt(st.n)} ${esc(t('de'))} ${fmt(st.tot)} ${esc(t('escaneadas'))} · ${fmt(st.f)} ${esc(t('pendientes'))}</div>`; }).join('')}<div>${esc(t('Paletas'))}: ${fmt(np)} · ${esc(t('Último escaneo'))}: ${esc(dtTxt(last))}</div></div>`; }).join('');
+  $('cpBox').classList.add('on'); }
+$('cpFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ let d; try{ d=JSON.parse(await f.text()); }catch(err){ throw new Error(t('Ese archivo no es una copia de Despacho.')); } openCopy(d); }catch(err){ show('bad',String(err.message||err)); $('msg').scrollIntoView({block:'center'}); } };
+const closeCopy=()=>{ $('cpBox').classList.remove('on'); COPY=''; };
+$('cpClose').onclick=closeCopy;
+const copyMode=d=>{ const w=STAGES.filter(m=>d.stages[m].S.length); return w.includes(d.mode)?d.mode:w[0]||'P'; };
+$('cpView').onclick=()=>{ const d=JSON.parse(COPY); closeCopy(); stash(); VIEW={LISTS,ST,MODE,at:d.savedAt}; LISTS=d.lists; ST=d.stages; STAGES.forEach(m=>{ ST[m].CUR=ST[m].CUR||{key:'',pal:''}; }); MODE=copyMode(d); take(MODE); $('msg').className=''; render(); scrollTo(0,0); };
+$('viewExit').onclick=()=>{ if(!VIEW) return; const v=VIEW; VIEW=null; LISTS=v.LISTS; ST=v.ST; MODE=v.MODE; take(MODE||'P'); $('msg').className=''; $('dlCard').hidden=true; render(); scrollTo(0,0); };
+$('cpGo').onclick=()=>{ const d=JSON.parse(COPY); closeCopy(); const r=mergeCopy(d); setMode(copyMode(d)); render();
+  show(r.bad?'warn':'ok',`${t('Copia cargada')}: ${r.add} ${t('escaneos agregados')}${r.dup?` · ${r.dup} ${t('ya estaban aquí')}`:''}${r.bad?` · ${r.bad} ${t('no están en la lista de este teléfono')}`:''}`); };
+// junta la copia con lo de este teléfono sin borrar nada ni contar dos veces la misma pieza
+function mergeCopy(d){ const r={add:0,dup:0,bad:0}; stash();
+  const maps={}; Object.entries(d.lists).forEach(([k,list])=>{ const mine=LISTS[k]; if(!mine){ LISTS[k]=list; return; }
+    const at=new Map(); mine.lines.forEach((l,i)=>{ const id=lineId(l); if(!at.has(id)) at.set(id,[]); at.get(id).push(i); });
+    const seen=new Map(), mp=list.lines.map(l=>{ const id=lineId(l), n=seen.get(id)||0; seen.set(id,n+1); return (at.get(id)||[])[n]??-1; });
+    const inc=STAGES.flatMap(m=>d.stages[m].S.filter(s=>s.key===k&&s.li>=0));
+    if(inc.some(s=>mp[s.li]<0)&&!STAGES.some(m=>ST[m].S.some(s=>s.key===k))){ LISTS[k]=list; delete IMGS[k]; IDB.del('imgs:'+k); return; }
+    maps[k]=mp; });
+  STAGES.forEach(m=>onStage(m,()=>{ const g=d.stages[m]; if(!g.S.length&&!g.PALS.length) return;
+    const ids=new Set(S.map(s=>s.id)), pks=new Set(S.filter(s=>good(s)&&s.code).map(s=>pieceKey(s.key,parse(s.code))).filter(Boolean)), touched=new Set();
+    g.S.forEach(s=>{ if(ids.has(s.id)){ r.dup++; return; } const pk=s.code&&good(s)?pieceKey(s.key,parse(s.code)):''; if(pk&&pks.has(pk)){ r.dup++; return; } if(pk) pks.add(pk);
+      if(s.li>=0&&maps[s.key]){ s.li=maps[s.key][s.li]??-1; if(s.li<0){ s.status='bad'; r.bad++; } } S.push(s); touched.add(s.key); r.add++; });
+    S.sort((a,b)=>a.ts-b.ts);
+    touched.forEach(k=>{ const ls=LISTS[k], n={}; if(ls) S.forEach(s=>{ if(s.key!==k||(s.status!=='ok'&&s.status!=='warn')||!ls.lines[s.li]) return; s.status=(n[s.li]||0)>=ls.lines[s.li].qty?'warn':'ok'; n[s.li]=(n[s.li]||0)+nOf(s); }); });
+    g.PALS.forEach(p=>{ if(!palOf(p.id)) PALS.push(p); });
+    g.PLS.forEach(x=>{ const o=PLS.find(y=>y.id===x.id), free=x.pals.filter(id=>!plOfPal(id)); if(o) o.pals.push(...free); else PLS.push(Object.assign(x,{pals:free})); });
+    if(g.CUR&&palOf(g.CUR.pal)&&!palOf(CUR.pal)) CUR={...g.CUR};
+    saveS(); savePals(); savePLs(); saveCur(); }));
+  saveLists(); return r; }
+try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{}); }catch(e){}
 
 /* ---------- instalar como app ---------- */
 let instEv=null; const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
