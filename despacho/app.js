@@ -25,7 +25,7 @@ const EN={'Despacho':'Shipping','Despacho de piezas':'Piece shipping',
  'No se encontró una lista de troquelados en':'No stamp list found in','No se pudo abrir la cámara.':'Could not open the camera.',
  'líneas':'lines','línea':'line','piezas':'pieces','faltan':'left','Paleta':'Pallet','Total despachado':'Total shipped','Total paleta':'Pallet total',
  'Escanea este QR para ver la lista completa de la paleta.':'Scan this QR to see the full pallet list.','Ver lista de la paleta':'See pallet list','Compartir QR':'Share QR',
- 'Tocar otra vez para quitar':'Tap again to remove','Tocar otra vez para borrar':'Tap again to delete','Borrar paleta':'Delete pallet','Listas cargadas':'Lists loaded',
+ 'Tocar otra vez para quitar':'Tap again to remove','Reiniciar proyecto':'Reset project','Borrar y empezar de cero':'Delete and start from scratch','Cancelar':'Cancel','PL abiertos':'Open PLs','escaneos':'scans','paletas':'pallets','Se borra':'Will be deleted','La lista de troquelados queda cargada.':'The stamp list stays loaded.','También borrar el conteo de':'Also delete the count of','Escribe':'Type','para confirmar':'to confirm','reiniciado, listo para escanear desde cero.':'reset, ready to scan from scratch.','Tocar otra vez para borrar':'Tap again to delete','Borrar paleta':'Delete pallet','Listas cargadas':'Lists loaded',
  'Esta paleta está en un PL cerrado. Elige o crea otra paleta.':'This pallet is in a closed PL. Choose or create another pallet.',
  'Este PL es de un solo proyecto':'This PL is single-project','y la pieza es de':'and the piece is from','La paleta tiene piezas de otro proyecto.':'The pallet has pieces from another project.',
  'Sin paletas todavía.':'No pallets yet.','sin PL':'no PL','Abierto':'Open','Cerrado':'Closed','No. de PL':'PL No.','Fecha del PL':'PL date','Origen':'Origin','Destino':'Destination','Estatus':'Status',
@@ -373,6 +373,34 @@ let rmAt=0, rmK='';
 $('projs').onclick=e=>{ const x=e.target.closest('[data-rm]'); if(x){ const k=x.dataset.rm; if(rmK!==k||Date.now()-rmAt>3000){ rmK=k; rmAt=Date.now(); show('warn',`${t('Tocar otra vez para quitar')}: ${projName(k)}`); return; }
     delete LISTS[k]; IDB.del('imgs:'+k); delete IMGS[k]; if(CUR.key===k) CUR.key=keys()[0]||''; saveLists(); saveCur(); rmK=''; $('msg').className=''; render(); return; }
   const c=e.target.closest('[data-pk]'); if(c){ CUR.key=c.dataset.pk; saveCur(); render(); } };
+/* ---------- reiniciar un proyecto desde cero (escaneos, paletas vacías y sus PL) ---------- */
+const otherStage=()=>ACT==='P'?'R':'P';
+function resetCount(k,m){ return onStage(m,()=>{ const sc=S.filter(s=>s.key===k), pz=sc.filter(good).reduce((a,s)=>a+nOf(s),0);
+  const pals=PALS.filter(p=>{ const a=palScans(p.id); return a.length&&a.every(s=>s.key===k); });
+  const pls=PLS.filter(x=>(!x.multi&&x.key===k)||(x.pals.length?x.pals.every(id=>pals.some(p=>p.id===id)):x.key===k));
+  return {sc:sc.length,pz,pals:pals.length,pls:pls.length}; }); }
+function resetProject(k,m){ onStage(m,()=>{
+  const gone=new Set(PALS.filter(p=>{ const a=palScans(p.id); return a.length&&a.every(s=>s.key===k); }).map(p=>p.id));
+  S=S.filter(s=>s.key!==k);
+  PLS=PLS.filter(x=>!((!x.multi&&x.key===k)||(x.pals.length&&x.pals.every(id=>gone.has(id)))));
+  PLS.forEach(x=>{ x.pals=x.pals.filter(id=>!gone.has(id)); });
+  PLS=PLS.filter(x=>x.pals.length||x.key!==k);   // PL que quedaron vacíos de este proyecto
+  PALS=PALS.filter(p=>!gone.has(p.id));
+  if(!palOf(CUR.pal)) CUR.pal='';
+  saveS(); savePals(); savePLs(); saveCur(); }); }
+function rsPaint(){ const k=CUR.key, ls=LISTS[k]; if(!ls){ $('rsBox').hidden=true; return; }
+  const a=resetCount(k,ACT), b=resetCount(k,otherStage()), line=(c,m)=>`${t(STG[m].name)}: ${fmt(c.pz)} ${t('piezas')} (${c.sc} ${t('escaneos')}), ${c.pals} ${t('paletas').toLowerCase()}, ${c.pls} PL`;
+  $('rsTitle').textContent=`${t('Reiniciar proyecto')} ${ls.project}`;
+  $('rsInfo').textContent=`${t('Se borra')} — ${line(a,ACT)}.${$('rsBoth').checked?' '+line(b,otherStage())+'.':''} ${t('La lista de troquelados queda cargada.')}`;
+  $('rsBothTxt').textContent=`${t('También borrar el conteo de')} «${t(STG[otherStage()].name)}» (${fmt(b.pz)} ${t('piezas')})`;
+  $('rsAsk').textContent=`${t('Escribe')} ${ls.project} ${t('para confirmar')}`;
+  $('rsGo').disabled=up($('rsCode').value)!==up(ls.project); }
+$('rsBtn').onclick=()=>{ if(VIEW||!L()){ show('bad',t('Carga primero la lista de troquelados.')); return; } $('rsBox').hidden=!$('rsBox').hidden; $('rsCode').value=''; $('rsBoth').checked=false; rsPaint(); if(!$('rsBox').hidden) $('rsCode').focus(); };
+$('rsCancel').onclick=()=>{ $('rsBox').hidden=true; };
+$('rsCode').oninput=rsPaint; $('rsBoth').onchange=rsPaint;
+$('rsGo').onclick=()=>{ const k=CUR.key, ls=LISTS[k]; if(!ls||up($('rsCode').value)!==up(ls.project)) return;
+  resetProject(k,ACT); if($('rsBoth').checked) resetProject(k,otherStage());
+  $('rsBox').hidden=true; openPL=''; render(); show('ok',`${ls.project}: ${t('reiniciado, listo para escanear desde cero.')}`); };
 function render(){
   if(!$('tb')) return;
   if(!LISTS[CUR.key]) CUR.key=keys()[0]||'';
@@ -441,6 +469,7 @@ function plCard(x){ const closed=x.state==='closed', dis=closed?' disabled':'', 
      :`<button class="btn pri big" type="button" data-gen="1">${esc(t('Generar PL (Excel)'))}</button><button class="btn" type="button" data-close="1">${esc(t('Cerrar PL'))}</button>${x.rev<0?`<button class="btn" type="button" data-delpl="1">${esc(t('Borrar PL'))}</button>`:''}`}</div></details>`; }
 function renderPLs(){ const op=PLS.filter(x=>x.state!=='closed'), cl=PLS.filter(x=>x.state==='closed');
   $('pls').innerHTML=op.slice().reverse().map(plCard).join(''); $('plsC').innerHTML=cl.slice().reverse().map(plCard).join('');
+  $('plOpenSum').textContent=`${t('PL abiertos')} (${op.length})`; $('plOpenBox').hidden=!op.length; if(openPL&&op.some(x=>x.id===openPL)) $('plOpenBox').open=true;
   $('plClosedSum').textContent=`${t('PL cerrados')} (${cl.length})`; $('plClosedBox').hidden=!cl.length; }
 const plById=id=>PLS.find(x=>x.id===id);
 function onPL(e){ const box=e.target.closest('[data-plid]'); if(!box) return; const x=plById(box.dataset.plid); if(!x) return;

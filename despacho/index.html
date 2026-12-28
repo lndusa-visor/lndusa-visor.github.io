@@ -147,6 +147,14 @@ body.view .nq{pointer-events:none}
     <p class="mut small" style="margin:10px 0 0" data-t="Puedes elegir varios Excel a la vez (uno por proyecto). Quedan guardados en este teléfono."></p>
     <div class="row" style="margin-top:10px"><label class="btn big" for="plFile"><span data-t="Abrir PL recibido"></span></label><input type="file" id="plFile" accept=".txt,.json,text/plain" hidden></div>
       <div class="chips" id="projs"></div>
+    <div class="row edit" style="margin-top:10px"><button class="btn" id="rsBtn" type="button" data-t="Reiniciar proyecto"></button></div>
+    <div id="rsBox" class="edit" hidden style="margin-top:10px;border:1px solid var(--bad);padding:12px">
+      <p style="margin:0 0 8px;font-weight:700" id="rsTitle"></p>
+      <p class="small" style="margin:0 0 8px" id="rsInfo"></p>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="rsBoth" style="width:22px;height:22px"><span id="rsBothTxt"></span></label>
+      <label class="f"><span id="rsAsk"></span><input type="text" id="rsCode" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="rsGo" type="button" disabled data-t="Borrar y empezar de cero"></button><button class="btn" id="rsCancel" type="button" data-t="Cancelar"></button></div>
+    </div>
     <div class="row" style="margin-top:14px"><button class="btn big" id="cpSave" type="button" data-t="Guardar copia"></button><label class="btn big" for="cpFile"><span data-t="Cargar copia"></span></label><input type="file" id="cpFile" accept=".txt,.json,text/plain" hidden></div>
     <p class="mut small" style="margin:10px 0 0" data-t="«Guardar copia» baja un archivo con el conteo, por si cambias de teléfono o se borran los datos. En otro teléfono se abre con «Cargar copia»."></p>
   </section>
@@ -205,10 +213,10 @@ body.view .nq{pointer-events:none}
     <h2 class="edit" data-t="Packing List"></h2>
     <div class="card edit"><div class="row"><button class="btn pri big" id="plNew" type="button" data-t="Nuevo Packing List"></button></div>
       <p class="mut small" style="margin:10px 0 0" data-t="El PL queda abierto: puedes seguir agregando paletas y piezas y volver a generarlo (Rev 1, Rev 2…). Al cerrarlo ya no se le agrega nada."></p></div>
-    <div id="pls" class="edit"></div>
+    <details class="card edit" id="plOpenBox"><summary id="plOpenSum"></summary><div id="pls"></div></details>
     <details class="card edit" id="plClosedBox"><summary id="plClosedSum"></summary><div id="plsC"></div></details>
     <p class="mut small" style="margin-top:8px" data-t="Todo se guarda en este teléfono."></p>
-    <p class="mut small">Versión 4 · 16-dic-2026</p>
+    <p class="mut small">Versión 5 · 28-dic-2026</p>
   </section>
 </main>
 <div id="cam" aria-modal="true" role="dialog">
